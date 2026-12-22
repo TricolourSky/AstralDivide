@@ -4,7 +4,7 @@
 
 AstralDivide 的源代码。这是一个 [SPT](https://sp-mod.com/) 5.0 的模组：两位独立商人，和主线交叉进行的剧情，十七套来自《少女前线 2》的二次元服装。
 
-![AstralDivide](res/BinaryDimension.png)
+![AstralDivide](res/ShowCase.png)
 
 > **1.0.0 是测试版**，数值和细节还可能调整。SPT 4.1.x 请用 [0.3.0](https://github.com/TricolourSky/AstralDivide/releases/tag/V0.3.0)。
 

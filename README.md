@@ -4,7 +4,7 @@
 
 Source code of AstralDivide, a mod for [SPT](https://sp-mod.com/) 5.0: two independent traders, a story that runs alongside the main one, and seventeen anime outfits from Girls' Frontline 2.
 
-![AstralDivide](res/BinaryDimension.png)
+![AstralDivide](res/ShowCase.png)
 
 > **1.0.0 is a beta.** Numbers and details may still change. On SPT 4.1.x, use [0.3.0](https://github.com/TricolourSky/AstralDivide/releases/tag/V0.3.0).
 
