@@ -2,86 +2,56 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Source code of AstralDivide, a mod for [SPT](https://sp-tarkov.com/) 4.1.x.
+Source code of AstralDivide, a mod for [SPT](https://sp-mod.com/) 5.0: two independent traders, a story that runs alongside the main one, and seventeen anime outfits from Girls' Frontline 2.
 
-SORA, a fox-eared merchant from the Astral Divide, arrives in Tarkov with fourteen anime outfits that move the way they do in MMD, a shop of her own, and a story chapter about how she got here.
+![AstralDivide](res/BinaryDimension.png)
 
-> **0.3.0 is a test release.** Numbers and details may still change.
+> **1.0.0 is a beta.** Numbers and details may still change. On SPT 4.1.x, use [0.3.0](https://github.com/TricolourSky/AstralDivide/releases/tag/V0.3.0).
 
-## What the mod does
+## What's in this repository
 
-- **A new trader, SORA.** She sells the outfits, keeps a gun shelf that is re-rolled on every restock, insures and repairs your gear, and has four loyalty levels.
-- **14 outfit sets and 14 heads** in the style of Girls' Frontline 2: Exilium, each with a top, a bottom and matching first-person arms.
-- **Cloth physics.** Hair, skirts, coats, ribbons and tails are simulated from the physics data of the original MMD models: one rigid body per rigid body in the model, one joint per joint, in a physics scene of its own.
-- **A story chapter, "First Contact".** 16 quests told through encounters in raid, radio calls from the hideout and illustrated dialogue scenes. It needs [VisitAPI](https://github.com/TricolourSky/VisitAPI).
-- **English and Simplified Chinese.** The story chapter is also in Russian and Japanese.
-
-## What is in this repository
-
-| Path | What it is | Builds |
+| Path | What it is | Builds into |
 |---|---|---|
-| `src/` | The SPT server mod (.NET 10): registers the trader, her stock, the clothing and the heads | `AstralDivide.dll` |
-| `client/` | The BepInEx client plugin (.NET Framework 4.7.2): cloth physics, clothing thumbnails, the F12 tuning console | `AstralDivide.Client.dll` |
+| `src/` | SPT server mod (.NET 10): registers the traders, their stock, the outfits and heads, and the custom bosses | `AstralDivide.dll` |
+| `client/` | BepInEx 6 client plugin (.NET 10): makes the outfits wearable, hair and cloth physics, character rendering, facial expressions, thumbnails, the Services page and the custom bosses | `AstralDivide.Client.dll` |
 | `LICENSE`, `NOTICE.txt` | License texts | |
 
-This is the exact code the released DLLs are built from.
+Both DLLs in the release are built from this code.
 
-**Not in this repository:** the model bundles, the trader data, the physics data of each model, the clothing thumbnails and the story chapter. They are not code; they ship in the release archive. A build from this repository gives you the two DLLs and nothing else.
+**Not in the repository**: model bundles, thumbnails, expressions and animations, physics settings, trader data and the story pack. They aren't code and ship with the release. Building this repository gives you the two DLLs and nothing else.
 
-## Installing the mod
+## Install
 
-Players do not need to build anything. Take the release archive and extract it into your SPT folder, the one that contains `EscapeFromTarkov.exe`.
+Players don't need to build anything:
 
-Requirements:
+1. Install SPT 5.0.0 and [VisitAPI 1.4.0](https://github.com/TricolourSky/VisitAPI/releases).
+2. Close the game and the SPT server.
+3. Download the [release](https://github.com/TricolourSky/AstralDivide/releases) and extract it into your SPT root folder, the one that contains `BepInEx` and `SPT_Runtime`.
 
-| Mod | Version | Why |
-|---|---|---|
-| SPT | 4.1.x | |
-| WTT-CommonLib | 3.0.x | Registers the clothing, heads and bundles. The server will not load AstralDivide without it. |
-| [VisitAPI](https://github.com/TricolourSky/VisitAPI) | [1.3.5](https://github.com/TricolourSky/VisitAPI/releases/download/V1.3.5/VisitAPI-1.3.5.zip) or newer | Runs the story chapter. Without it SORA stays locked. |
-| Black Division | current version | Optional. Provides the enemies of one night encounter. |
-
-## Building from source
+## Build from source
 
 You need:
 
-- the .NET 10 SDK;
-- the .NET Framework 4.7.2 targeting pack (Developer Pack), for the client plugin;
-- an SPT 4.1.x installation. The client project references the game's and BepInEx's assemblies from it; nothing from the game is in this repository.
+- The .NET 10 SDK.
+- An installed copy of SPT 5.0.0 that has reached the main menu at least once. The client project references the game's and BepInEx's assemblies, and `BepInEx\interop` is generated the first time the game starts. This repository contains no game files.
 
-The server project does not use the installation to compile. It builds against the official `SPTarkov.*` 4.1.0 and `WTT-ServerCommonLib` 3.0.0 NuGet packages, the lowest versions the mod supports, so that the DLL loads on every 4.1.x server. `SptDir` only tells it where to install the result.
+The server project builds against the official `SPTushonka.*` 5.0.0 NuGet packages and doesn't need the game.
 
-Below, `<SPT>` is your SPT folder, the one that contains `EscapeFromTarkov.exe`.
-
-```
-dotnet build client\BinaryDimensionStore.Client.csproj -c Release -p:EftDir=<SPT>
-dotnet build src\BinaryDimensionStore.csproj           -c Release -p:SptDir=<SPT>\SPT_Runtime
-```
-
-The DLLs end up in `client\bin\Release\net472\` and `src\bin\Release\net10.0\`.
-
-The DLLs in the release archive are built with `-p:SoraDev=false` added to both commands, which leaves out the developer tools (the F12 tuning console among them).
-
-**`dotnet build` also installs what it built.** After compiling, it copies the DLL, `LICENSE` and `NOTICE.txt` into `<SPT>\BepInEx\plugins\AstralDivide\` (client) and `<SPT>\SPT_Runtime\user\mods\AstralDivide\` (server). Close the game and the server first, or the copy fails because the DLLs are in use.
-
-To compile without touching the SPT folder:
+`<SPT>` below is your SPT root folder:
 
 ```
-dotnet restore client\BinaryDimensionStore.Client.csproj -p:EftDir=<SPT>
-dotnet msbuild client\BinaryDimensionStore.Client.csproj -t:CoreBuild -p:Configuration=Release -p:EftDir=<SPT>
-
-dotnet restore src\BinaryDimensionStore.csproj -p:SptDir=<SPT>\SPT_Runtime
-dotnet msbuild src\BinaryDimensionStore.csproj -t:CoreBuild -p:Configuration=Release -p:SptDir=<SPT>\SPT_Runtime
+dotnet build src\AstralDivide.csproj -c Release
+dotnet build client\AstralDivide.Client.csproj -c Release -p:GameDir=<SPT>
 ```
 
-The project files are still named after the mod's working title, BinaryDimensionStore. The assemblies they produce are named AstralDivide.
+The DLLs end up under each project's `bin\Release\`, and your SPT folder is left alone. Add `-p:Deploy=true` to copy them straight into SPT (the server project also needs `-p:SptDir=<SPT>\SPT_Runtime`). Close the game and the server first.
 
 ## License
 
-- **Code:** GNU General Public License v3.0, see [LICENSE](LICENSE).
-- **Images and story made by the author** (the trader portrait, the story scene backgrounds and video, the chapter banner and icon; the dialogue scripts and the quest files with their texts): © TricolourSky, CC BY-NC-ND 4.0.
-- **Character models and clothing thumbnails:** from Girls' Frontline 2: Exilium. They belong to their copyright holder (Sunborn) and are covered by neither license.
+- **Code**: GNU General Public License v3.0, see [LICENSE](LICENSE).
+- **Images and story made by the author**: © TricolourSky, CC BY-NC-ND 4.0.
+- **Character models, textures, expressions, some of the animations and the clothing thumbnails**: from Girls' Frontline 2: Exilium. They belong to Sunborn and are not covered by the licenses above.
 
-The details are in [NOTICE.txt](NOTICE.txt).
+See [NOTICE.txt](NOTICE.txt) for the details.
 
 AstralDivide is a non-commercial fan work. It is not affiliated with or endorsed by Sunborn, Battlestate Games or the SPT team.

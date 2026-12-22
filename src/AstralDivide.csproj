@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>AstralDivide</AssemblyName>
+    <RootNamespace>AstralDivide</RootNamespace>
+    <Version>1.0.0</Version>
+    <!-- 不带调试信息：编出来和发布包里的逐字节一样 -->
+    <DebugType>none</DebugType>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+
+    <!-- SPT 5.0 的服务端目录，只有部署时用得到；用 -p:SptDir=<路径> 改 -->
+    <SptDir Condition="'$(SptDir)' == ''">D:\SPT\SPT_Runtime</SptDir>
+    <ModRoot>$(MSBuildProjectDirectory)\..</ModRoot>
+    <ModDir>$(SptDir)\user\mods\AstralDivide</ModDir>
+  </PropertyGroup>
+
+  <!--
+    引官方 NuGet 包（包叫 SPTushonka.*，里面的 DLL 还叫 SPTarkov.*），照「最低支持版本」5.0.0 编。
+    ⚠️ .NET 只肯绑定「不低于引用版本」的程序集：别随手把版本调高，不然装在比它旧的 5.0.x 服务端上会直接加载失败，
+    ModMetadata 里声明的 ~5.0.0 就成了空话。
+    ExcludeAssets=runtime：只拿来编译，不往输出目录拷 —— 运行时用的是服务端自己那份。
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.DI" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Common" Version="5.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Reflection" Version="5.0.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <!--
+    默认只编译。加 -p:Deploy=true 才拷进服务端的模组目录。
+    商人数据、模型包和 bundles.json 不在仓库里，用发布包里的。
+  -->
+  <Target Name="Deploy" AfterTargets="Build" Condition="'$(Deploy)' == 'true'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModDir)" />
+    <!-- ModMetadata 声明的是 GPL-3.0，许可证正文必须跟着一起发，不然换台机器装就没有了 -->
+    <Copy SourceFiles="$(ModRoot)\LICENSE;$(ModRoot)\NOTICE.txt" DestinationFolder="$(ModDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="已部署: AstralDivide -> $(ModDir)" />
+  </Target>
+
+</Project>

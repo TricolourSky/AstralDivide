@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    AstralDivide 的客户端插件（BepInEx 6 / IL2CPP）。发布包里的 AstralDivide.Client.dll 就是用这份代码编的（怎么编见 README）。
+    TargetFramework 必须是 net10.0：BepInEx 6 引的 System.Runtime 是 10.0.0.0，照 net6.0 编会撞 CS1705。
+    默认只编译。加 -p:Deploy=true 才拷进游戏目录。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>AstralDivide.Client</AssemblyName>
+    <RootNamespace>AstralDivide.Client</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Debug 配置也开优化（每帧跑的渲染 / 表情代码不按「调试方式」跑） -->
+    <Optimize>true</Optimize>
+    <Version>1.0.0</Version>
+    <!-- 不带调试信息：编出来和发布包里的逐字节一样 -->
+    <DebugType>none</DebugType>
+    <GameDir Condition="'$(GameDir)' == ''">D:\SPT</GameDir>
+    <PluginDir>$(GameDir)\BepInEx\plugins\AstralDivide</PluginDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="$(GameDir)\BepInEx\core\BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(GameDir)\BepInEx\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(GameDir)\BepInEx\core\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(GameDir)\BepInEx\core\Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(GameDir)\BepInEx\core\0Harmony.dll" Private="false" />
+    <Reference Include="$(GameDir)\BepInEx\interop\Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(GameDir)\BepInEx\interop\UnityEngine.CoreModule.dll" Private="false" />
+    <!-- PlayerBody / Diz.Skinning.Skin / Skeleton / EBodyModelPart / ResourceKey / ServicesScreen -->
+    <Reference Include="$(GameDir)\BepInEx\interop\Assembly-CSharp.dll" Private="false" />
+    <!-- 服务页（ServicesScreen）继承 UIElement → Odin 的 SerializedMonoBehaviour，编译期要能看到基类 -->
+    <Reference Include="$(GameDir)\BepInEx\interop\Sirenix.Serialization.dll" Private="false" />
+    <!-- 服装缩略图：PNG 读进贴图（ImageConversion.LoadImage） -->
+    <Reference Include="$(GameDir)\BepInEx\interop\UnityEngine.ImageConversionModule.dll" Private="false" />
+    <!-- 着色器包（GF2Pack：AssetBundle.LoadFromFileAsync） -->
+    <Reference Include="$(GameDir)\BepInEx\interop\UnityEngine.AssetBundleModule.dll" Private="false" />
+    <!-- 物理：头发往下找地面的射线（Physics.Raycast） -->
+    <Reference Include="$(GameDir)\BepInEx\interop\UnityEngine.PhysicsModule.dll" Private="false" />
+    <!-- 有没有进战局：看有没有 GameWorld（Comfort.Common.Singleton） -->
+    <Reference Include="$(GameDir)\BepInEx\interop\Comfort.dll" Private="false" />
+    <!-- 战局表情：身体部位、伤害类型两个枚举（EBodyPart / EDamageType）在这个接口程序集里 -->
+    <Reference Include="$(GameDir)\BepInEx\interop\PlayerEnums.dll" Private="false" />
+    <!-- 自定义兵种：每局开打时问服务端 /astraldivide/bots（SPT 客户端自带的请求器） -->
+    <Reference Include="$(GameDir)\BepInEx\plugins\sptushonka\SPTushonka.Common.dll" Private="false" />
+    <!-- 自定义兵种：难度表 TwoDimensionalDictionary / 兵的类型链（Player 引到语音、泛型集合）编译期要看得到 -->
+    <Reference Include="$(GameDir)\BepInEx\interop\Il2CppSystem.Core.dll" Private="false" />
+    <Reference Include="$(GameDir)\BepInEx\interop\DissonanceVoip.dll" Private="false" />
+    <!-- 自定义兵种：存档转换器表 EftJsonConverters.Converters 的元素类型（游戏自带的 Newtonsoft 接口程序集） -->
+    <Reference Include="$(GameDir)\BepInEx\interop\Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="Deploy" AfterTargets="Build" Condition="'$(Deploy)' == 'true'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PluginDir)" />
+    <!-- GPL-3.0：许可证正文跟着发 -->
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\LICENSE;$(MSBuildProjectDirectory)\..\NOTICE.txt" DestinationFolder="$(PluginDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="已部署: AstralDivide.Client.dll -> $(PluginDir)" />
+  </Target>
+
+</Project>

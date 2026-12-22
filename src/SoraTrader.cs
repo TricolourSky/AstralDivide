@@ -1,38 +1,42 @@
+using System;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
-using SPTarkov.Server.Core.Models.Common;
 
 namespace AstralDivide;
 
-/// <summary>
-/// SORA 商店的总入口。
-///
-/// <c>OnLoadOrder.TraderRegistration</c> 是 SPT 4.1 专门给商人注册留的档位：
-/// 排在数据库导入之后、路由和跳蚤生成之前，正好是往商人表里塞人的时机。
-///
-/// 顺序不能改：WTT 的服装服务是往**已存在**的商人身上挂衣服的，商人必须先进表。
-/// </summary>
+/// SORA 商店的总入口：登记 SORA 本人，再挂衣服、登记头（OutfitLoader）。
+/// OnLoadOrder.TraderRegistration 是 SPT 专门给商人注册留的档位：排在数据库导入之后、路由和跳蚤生成之前，正好是往商人表里塞人的时机。
+/// ⚠️ 衣服是挂在已经进表的商人身上的，所以必须排在 registrar.Register 之后。
 [Injectable(typePriority: OnLoadOrder.TraderRegistration)]
 public class SoraTrader(
+    ISptLogger<SoraTrader> log,
     TraderRegistrar registrar,
     TraderDialogue dialogue,
     TraderLocales localeText,
     TraderRules rules,
-    ContentLoader content) : IOnLoad
+    OutfitLoader outfits) : IOnLoad
 {
-    /// SORA 的商人 id = db\base.json 的 _id，注册之后才有（RandomShelf 等拿它找人，不各自写死一份）
-    internal static MongoId? Id { get; private set; }
-
-    public async Task OnLoadAsync(CancellationToken cancellationToken)
+    /// 先登记 SORA 本人（base / assort / dialogue），再上架衣服、登记头；出错只跳过出错的那一块、Error 点名（SPT 不接 IOnLoad 抛出来的异常，抛出去整个服务端起不来）。
+    /// SORA 本人没登记上也照样登记头：头不在表里时 SPT 读档会把玩家的头换成默认头
+    public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         var assembly = Assembly.GetExecutingAssembly();
-        var trader = registrar.Register(assembly, dialogue.Load(assembly));
-        Id = trader.Id;
-        localeText.Apply(trader);
-        rules.Apply(trader);
-        await content.LoadAsync(assembly, trader);
+        try
+        {
+            var trader = registrar.Register(assembly, dialogue.Load(assembly));
+            localeText.Apply(trader);
+            rules.Apply(trader);
+        }
+        catch (Exception e)
+        {
+            log.Error($"[AstralDivide] SORA 没登记上：{e.Message}；SORA 的商店这次不登记，挂在她身上卖的衣服也上不了架（下面逐件 Warning），头照常登记");
+        }
+        try { outfits.Load(assembly); }
+        catch (Exception e) { log.Error($"[AstralDivide] 衣服 / 头登记到一半出错，后面的没登记：{e.Message}"); }
+        return Task.CompletedTask;
     }
 }

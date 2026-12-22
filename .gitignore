@@ -1,22 +1,16 @@
-# Only the code and the license files belong in this repository.
-# Everything else in the working folder (model bundles, trader data, tools, notes) stays local.
+# Only the code, the license files and the page images belong in this repository.
+# Everything else in the working folder (model bundles, trader data, story files, physics, rendering, notes) stays local.
 /*
 !/.gitignore
 !/README.md
 !/README.zh-CN.md
 !/LICENSE
 !/NOTICE.txt
-!/BinaryDimensionStore.slnx
+!/AstralDivide.slnx
 !/src/
 !/client/
+!/res/
 
 # Build output
 bin/
 obj/
-
-# Not code: clothing thumbnails ship in the release archive
-/client/icons/
-
-# Not released yet: stays local, only the developer build compiles it
-/src/Unreleased/
-/client/Unreleased/

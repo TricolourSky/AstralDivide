@@ -22,21 +22,22 @@ The following works made by the author are (C) TricolourSky and are licensed
 under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International
 (CC BY-NC-ND 4.0): https://creativecommons.org/licenses/by-nc-nd/4.0/
 
-  - the images: the trader portrait, the story scene backgrounds and video,
-    the chapter banner and icon;
-  - the story chapter: the dialogue scripts (.dlg) and the quest files with
-    their texts.
+  - the images: the trader portraits, the story scene backgrounds, the chapter
+    banners and icons;
+  - the story: the dialogue scripts (.dlg) and the quest files with their texts.
 
 They are not covered by the GNU General Public License.
 
 
-CHARACTER MODELS AND CLOTHING THUMBNAILS
+CHARACTER MODELS, EXPRESSIONS, ANIMATIONS AND CLOTHING THUMBNAILS
 
 The MMD character models packed in the .bundle files (bundles\clothing and
-bundles\heads) come from Girls' Frontline 2: Exilium. The characters, models and
-textures, and the clothing thumbnails (icons\*.png), belong to their copyright
-holder (Sunborn). They are not covered by the GNU General Public License or by
-the Creative Commons license above.
+bundles\heads) come from Girls' Frontline 2: Exilium. So do the facial
+expressions (face\*.json), some of the animations (motions\*.json) and the
+values the shading is based on. The characters, models, textures, expressions
+and animations, and the clothing thumbnails (icons\*.png), belong to their
+copyright holder (Sunborn). They are not covered by the GNU General Public
+License or by the Creative Commons license above.
 
 AstralDivide is a non-commercial fan work. It is not affiliated with or endorsed
 by Sunborn, Battlestate Games or the SPT team.

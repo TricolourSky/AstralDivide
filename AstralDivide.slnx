@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="client/AstralDivide.Client.csproj" />
+  <Project Path="src/AstralDivide.csproj" />
+</Solution>
