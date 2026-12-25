@@ -29,15 +29,17 @@ under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International
 They are not covered by the GNU General Public License.
 
 
-CHARACTER MODELS, EXPRESSIONS, ANIMATIONS AND CLOTHING THUMBNAILS
+CHARACTER AND WEAPON MODELS, VOICES, EXPRESSIONS, ANIMATIONS AND CLOTHING
+THUMBNAILS
 
 The MMD character models packed in the .bundle files (bundles\clothing and
-bundles\heads) come from Girls' Frontline 2: Exilium. So do the facial
-expressions (face\*.json), some of the animations (motions\*.json) and the
-values the shading is based on. The characters, models, textures, expressions
-and animations, and the clothing thumbnails (icons\*.png), belong to their
-copyright holder (Sunborn). They are not covered by the GNU General Public
-License or by the Creative Commons license above.
+bundles\heads) come from Girls' Frontline 2: Exilium. So do the weapon models
+(bundles\weapons), the character voices (bundles\voices), the facial expressions
+(face\*.json), some of the animations (motions\*.json) and the values the shading
+is based on. The characters, weapons, models, textures, voices, expressions and
+animations, and the clothing thumbnails (icons\*.png), belong to their copyright
+holder (Sunborn). They are not covered by the GNU General Public License or by
+the Creative Commons license above.
 
 AstralDivide is a non-commercial fan work. It is not affiliated with or endorsed
 by Sunborn, Battlestate Games or the SPT team.

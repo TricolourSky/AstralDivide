@@ -32,10 +32,16 @@ sealed class SimParams
     public float holdOrange = 0f;       // 橙那段保持发型的频率（Hz）
     public float holdRed = 0f;          // 红那段保持发型的频率（Hz）
     public float zoneBlend = 0.08f;     // 段和段之间平滑过渡多宽（链长的几成）
-    public float lay = 0f;              // >0 = 发型往地面里扎的那几节改成贴着地面、按原长铺平；仰躺时从发根垂到地面、顺着身体两侧铺开；趴着照旧；0 = 不做
+    public float lay = 0f;              // >0 = 发型往地面里扎的那几节改成贴着地面、按原长铺平；仰躺时从发根垂到地面、顺着身体两侧铺开，趴着铺在背上；0 = 不做
+    public float layGap = 0.02f;        // 趴着铺在背上时发根 / 发梢的骨线离身体的碰撞面多少米（整束头发有厚度，不垫高会有半束埋进背里）
+    public float layLane = 0.05f;       // 趴着铺在背上时离脊椎多远（米）：背后好几束长发的话一束一条道
+    public float layGapTip = 0.02f;
     public float lift = 0f;             // 站直时抵消重力几成（0～1）：静止 = 原造型；身体越斜抵消越少，趴下照样下垂
+    public float hang = 0f;             // 挂点歪了（低头、弯腰）时原形扶回「竖直垂着」几成（只扶歪、转身照跟；0 = 焊在挂点上跟着一起歪）；身体快放平时慢慢不扶
+    public float hangPel = 0f;          // 1 = 扶不扶看胯立没立着，不看挂点歪多少（站着低头弯腰时胸口能歪到 58 度，衣服照样该垂着；趴下躺下胯横过来才不扶）；弯的轴也跟着扶正
     public float linkSlack = 0f;        // 横着连：相邻两条同一节最多比站好时多拉开几成（0 = 不连）
     public float linkVel = 0f;          // 拉住时两条之间还在往外分开的速度去掉几成（0～1；短裙 1 = 转台不抖，外套 0 = 被小腿踢时整片跟着走）
+    public float linkFit = 0f;          // 1 = 两条大腿都抬起来（蹲 / 跪）时，上限至少放到两条的垂搭原形隔的那么开（大腿把裙子撑宽了，还按站姿拴着就把下摆往回扯、折成一团）；走跑冲刺照旧
     public float restFit = 0f;          // 1 = 换装那一刻按实际位置，离四肢碰撞体（胯关节球、大腿…）都至少留 ThinGap（四肢碰撞体放在骨线上，和 PMX 里的位置差几厘米，站着就把裙子顶鼓）
     public float kinClear = 0f;         // 假物理骨骼：>0 = 这条链的原形每帧从链根整条往外转，转到离腿上的胶囊（不算关节上的球）至少这么多米；0 = 不转
     public float kinSpread = 0.6f;      // 横着挨着的链至少跟着转几成（一条被腿顶起来，两边一圈圈带起来，整片像一块布）
@@ -45,6 +51,9 @@ sealed class SimParams
     public float drapeMax = 120f;       // 每节最多往外弯几度
     public float drapeJoint = 0f;       // 每节「带着下面整段一起转」最多几度（75 = 腿迈步时和 整条转一样，蹲得再深才一节节弯）
     public float drapeSag = 0f;         // 挂点歪了（弯腰 / 蹲）时原形往「顺着重力垂」扶回几成（0 = 跟着挂点一起歪；1 = 顺着重力垂、身体把它顶开）
+    public float drapeOwn = 0f;         // 1 = 往外弯时同一个挂点的这些链一起朝整片垂下来的方向弯（长发：往后让）；0 = 各按链根离挂点的方向（裙子）
+    public float drapeOut = 0f;         // 往外弯的平滑时间（秒；0 = 照旧 0.02）：长的布（大衣、长发）角度跳一档下摆就挪两厘米，慢一点才不抖
+    public float drapeRetry = 0f;       // 1 = 往外找到头都不够时从「不弯」重新找一遍（只从上一帧的角度接着往外找的话，哪一下被顶到最大就再也回不来：战局里裙子前片一直翻着）
     public float drapeSpread = 0f;      // 横着挨着的链同一节至少跟着弯几成
     public float drapeSpreadMax = 170f; // 邻居最多跟着弯几度（走路时那点角度全跟、蹲下时不把旁边撑成帐篷）
     public float drapeLink = 0f;        // >0 = 原形也横着连：相邻两条同一节最多比站好时多拉开这么多成，拉过头的往被腿顶着的那条靠
@@ -55,11 +64,15 @@ sealed class SimParams
     // 裙子模式：两条大腿都弯下去（蹲 / 跪）时，下摆对大腿按真腿粗细让 —— 站姿距离那套（站着不变形）跪着时比真腿细，下摆被压进腿里
     public float hemFrom = 0f;          // >0 = 从第几节起的下摆这样做；0 = 不做
     public float hemClear = 0.015f;     // 弯下去时下摆原形离大腿胶囊表面至少多少米（不比站姿距离近）
+    // 蹲 / 跪（两条大腿都抬起来）时下摆过了大腿中段就往膝盖上落，不再一路架在大腿上面空着
+    public float hemKnee = 0f;          // >0 = 开：这时原形只要离小腿 / 脚的胶囊表面这么多米（站着照旧是 drape）
+    public float hemCut = 1f;           // 这时大腿胶囊只算到几成长（1 = 整条）
     public float hemSafe = 0.005f;      // 弯下去时碰撞面在原形要求往里多少米（站着照旧是 kinClear 的一半）
     // 外套穿腿：假物理骨骼的链被同侧大腿抬高顶着（半跪抬起那条）时，不再固定往前转，改成往那条大腿外侧转、上限放宽（另一条腿也抬这么高 = 照旧）
     public float kinSideMax = 0f;       // >0 = 开：全换过去时最多往外转几度；0 = 不做
     public float kinSideFrom = 85f;     // 同侧大腿离胯的「下」多少度开始换（走跑最多 ~75°）
     public float kinSideTo = 100f;      // 多少度全换（半跪抬起那条 ~111°）
+    public float kinRate = 0f;          // >0 = 转的方向和角度一起换，每秒最多这么多度；0 = 方向当场换（同原来）
 
     /// 夹到能用的范围（配置写了离谱的数也不炸）
     internal void Clamp()
@@ -83,9 +96,11 @@ sealed class SimParams
         holdRed = Math.Clamp(holdRed, 0f, 30f);
         zoneBlend = Math.Clamp(zoneBlend, 0.01f, 0.5f);
         lay = Math.Clamp(lay, 0f, 1f);
+        layGap = Math.Clamp(layGap, 0f, 0.1f); layGapTip = Math.Clamp(layGapTip, 0f, 0.1f); layLane = Math.Clamp(layLane, 0f, 0.4f);
         lift = Math.Clamp(lift, 0f, 1f);
+        hang = Math.Clamp(hang, 0f, 1f); hangPel = Math.Clamp(hangPel, 0f, 1f);
         linkSlack = Math.Clamp(linkSlack, 0f, 1f);
-        linkVel = Math.Clamp(linkVel, 0f, 1f);
+        linkVel = Math.Clamp(linkVel, 0f, 1f); linkFit = Math.Clamp(linkFit, 0f, 1f);
         restFit = Math.Clamp(restFit, 0f, 1f);
         kinClear = Math.Clamp(kinClear, 0f, 0.1f);
         kinSpread = Math.Clamp(kinSpread, 0f, 0.95f);
@@ -94,6 +109,7 @@ sealed class SimParams
         drapeMax = Math.Clamp(drapeMax, 0f, 170f);
         drapeJoint = Math.Clamp(drapeJoint, 0f, 90f);
         drapeSag = Math.Clamp(drapeSag, 0f, 1f);
+        drapeOwn = Math.Clamp(drapeOwn, 0f, 1f); drapeOut = Math.Clamp(drapeOut, 0f, 1f);
         drapeSpread = Math.Clamp(drapeSpread, 0f, 0.95f);
         drapeSpreadMax = Math.Clamp(drapeSpreadMax, 0f, 170f);
         drapeLink = Math.Clamp(drapeLink, 0f, 1f);
@@ -101,10 +117,10 @@ sealed class SimParams
         sleep = Math.Clamp(sleep, 0f, 1f);
         hemFrom = Math.Clamp(hemFrom, 0f, 16f);
         hemClear = Math.Clamp(hemClear, 0f, 0.1f);
-        hemSafe = Math.Clamp(hemSafe, 0f, 0.05f);
+        hemSafe = Math.Clamp(hemSafe, 0f, 0.05f); hemKnee = Math.Clamp(hemKnee, 0f, 0.1f); hemCut = Math.Clamp(hemCut, 0.3f, 1f);
         kinSideMax = Math.Clamp(kinSideMax, 0f, 90f);
         kinSideFrom = Math.Clamp(kinSideFrom, 0f, 179f);
-        kinSideTo = Math.Clamp(kinSideTo, kinSideFrom + 1f, 180f);
+        kinSideTo = Math.Clamp(kinSideTo, kinSideFrom + 1f, 180f); kinRate = Math.Clamp(kinRate, 0f, 5000f);
     }
 
     internal SimParams Copy() => (SimParams)MemberwiseClone();
@@ -122,7 +138,7 @@ sealed class SimBone
 sealed class SimCol
 {
     public SimBone Bone, From, To;
-    public bool Box;
+    public bool Box, Soft;                  // Soft = 只给裙子模式的链定原形，不推（SimColDef.soft）
     public Vector3 LocalA, LocalB;          // 胶囊两端（骨局部）
     public float T0, T1, Radius;            // 四肢：沿段比例；胶囊半径
     public Vector3 LocalC, Half;            // 盒子：中心（骨局部）、半边长
@@ -133,6 +149,7 @@ sealed class SimCol
     internal Quaternion Q, QNow, Q0 = Quaternion.Identity;
     internal bool Live, Has0;
     internal bool Leg, Torso;               // 裙子模式：腿上的（大腿 / 小腿 / 脚）、躯干上的（胯 / 脊椎）—— 垂搭原形只绕开这两类
+    internal bool Over;                     // 趴着时头发从它上面盖过去（躯干、肩、脖子、大腿；胳膊和头不算，小腿够不着）
     internal bool Thigh;                    // 大腿（四肢胶囊从大腿起）：站着不动时裙子模式的链松开横着连，按它判「腿放下来了」
     internal Vector3 Cb;                    // 粗判：这一小步的包围球中心（胶囊 = 两端中点，盒子 = 中心）
     internal float Rb;                      // 包围球半径（胶囊 = 半长 + Radius，盒子 = 半对角线；都多留 BoundPad）
@@ -158,6 +175,7 @@ sealed class SimCol
         Leg = limb && from != null && (from.Contains("Thigh") || from.Contains("Calf") || from.Contains("Foot"));
         Thigh = limb && from != null && from.Contains("Thigh");
         Torso = !limb && bone != null && (bone.Contains("Pelvis") || bone.Contains("Spine"));
+        Over = Thigh || !limb && bone != null && !bone.Contains("Head");
     }
 
     /// 按这一帧的骨算出这一帧末的位置
@@ -276,6 +294,9 @@ sealed class SimChain
     internal bool PlateMoved;               // 这一小步被那片布推过（要重新定长、推出、算骨的朝向）
     internal Quaternion BodyRot;            // 链根的原形朝向相对胯（LayerFrame 时量）
     internal bool HasBody;                  // 上面那个和 OutLocal 是不是按胯量过了
+    internal float Back;                    // 趴着：这一小步的发型换成「铺在背上」几成（0 = 没有）
+    internal Vector3[] BkWay;               // 趴着铺在背上的路线：每一步往哪走 / 那里身体多高 / 走了多远（用到才建）
+    internal float[] BkTop, BkRun;
     internal bool[] Laid;                   // lay：这一小步每节的发型是不是贴着地面铺平的
     internal bool[] Touch;                  // 每节这一小步有没有被碰撞体推（横着连时贴着腿的不往回拉，只拉邻居）
     internal Vector3 KinAxisLocal;          // 往外转的轴（挂点局部：链根的水平径向 × 上；Init 时量）
@@ -285,6 +306,7 @@ sealed class SimChain
     internal int KinThigh = -1;             // kinSideMax 的链：同侧大腿胶囊（SimRig.Cols 下标；MeasureThin 量；-1 = 没开）
     internal Vector3 KinAx;                 // 这一帧往外转的轴（没换方向 = KinAxis）
     internal float KinCap;                  // 这一帧最多转几度（没换方向 = kinMax）
+    internal Vector3 KinVec;                // kinRate 的链：现在绕哪个轴（挂点局部）× 转了几度
     // 裙子模式：每节现在往外弯了几度（平滑后）/ 这一帧要弯几度 / 往两边传时上一圈的值 / 上一帧自己要的（不算邻居带的，下一帧从它接着找）
     internal float[] DrA, DrWant, DrPrev, DrOwn;
     internal float[][] DrNeed;              // 每节对每个碰撞体：原形要离它的轴多远（米，0 = 不管）
@@ -316,9 +338,15 @@ sealed class SimChain
     internal Vector3[] PelLocal;
     internal bool HasPelLocal;
     internal Vector3 OutLocal, UpLocalA = Vector3.UnitY;
+    internal SimRig Rig;                    // 属于哪份物理（头发和大衣在游戏里是两份；单独拿出来测时只有一份 = null）
+    internal bool HasAr;                    // 挂点在衣服自己的静止骨架里相对胯的位姿（SimMesh.RestBody 用；SimLive 换装前量）
+    internal Vector3 ArP;
+    internal Quaternion ArR = Quaternion.Identity;
     // 衣服互穿（SimMesh，只改显示）：这一帧显示用的每节位置 / 骨朝向、物理那份重摆出来的位置、自己往外让的量（这一帧解出来的 / 平滑后的）；
     // Shown = 这一帧显示的和物理不一样（写骨用 ShowR）。用到才建
     internal Vector3[] ShowX, ShowB, ShowAcc, ShowOff;
+    internal Vector3[] ShowTot;         // 这一帧最后一次摆显示用的让开量（前几遍加起来的）
+    internal bool ShowPhys;             // 三层：只当里层、哪一遍都不会挪它 → 显示就是物理，不另摆一份（省开销）
     internal Quaternion[] ShowR;
     internal bool Shown;
     // 挂点整片转开（SimMesh 管，只改显示）：往外转的轴（挂点局部；零 = 不转）、现在转了几度（平滑后）、
@@ -337,6 +365,10 @@ sealed class SimChain
     internal float[] Frac;                  // 每节在整束上的位置（沿长度 0～1；分叉的从分叉点接着算）
     internal float Length;                  // 整条多长（米）
     internal Vector3 UpLocal = Vector3.UnitY;   // 站直时「上」在链根原形朝向里的方向（顶层链用；Init 时按当时的姿势量）
+    internal bool RootFree;                 // 画出来时链根也会挪（SimMesh.Free：肩口的硬片整片抬起来）→ SimLive 连位置一起写
+    internal Vector3 OwnAxis, BendAxis;     // 这条链自己从根到梢的水平方向 × 上 / drapeOwn 真正用的弯轴 = 整片平均的（都是链根的局部；SetUp / GroupAxis 时量）
+    internal Quaternion HangRot = Quaternion.Identity;      // hang 这一帧扶正的那一转（hangPel 的链弯的轴也照它转）
+    internal Vector3 UpHang = Vector3.UnitY;    // hang 用的「上」：同 UpLocal，但按衣服自己的静止骨架量（和换装那一刻的姿势无关，换装时正低着头也不会把歪的当正的）
     internal float Upright = 1f;            // 这一小步站得多直（0～1；分叉的跟父链）
 
     // 保持发型：这一小步 / 上一小步原形里每节的位置、每根骨在原形里的朝向
@@ -394,14 +426,27 @@ sealed class SimChain
         RootPos = RootNow = Root0 = wp[0];
         Drive = DriveNow = Drive0 = wr[0];
         UpLocal = M.Dir(Vector3.Transform(Vector3.UnitY, Quaternion.Inverse(wr[0])), Vector3.UnitY);
+        SetUp(UpLocal);
         Vector3 up = Vector3.Transform(Vector3.UnitY, inv), radial = RootOff - up * Vector3.Dot(RootOff, up);     // 往外转的轴：挂点局部的「水平径向 × 上」
         KinAxisLocal = radial.LengthSquared() > 1e-8f ? Vector3.Normalize(Vector3.Cross(Vector3.Normalize(radial), up)) : Vector3.Zero;
         OutLocal = radial.LengthSquared() > 1e-8f ? Vector3.Normalize(radial) : Vector3.Zero;     // 当里层时往外的方向、上
         UpLocalA = up;
         HasPelLocal = false;
         KinAngle = 0f;
+        KinVec = Vector3.Zero;
         Fractions();
         Ready = true;
+    }
+
+    /// 静止骨架的「上」在链根原形朝向里的方向（hang 用），顺带记 drapeOwn 的弯轴 = 这条链自己从根到梢的水平方向 × 上（链根的局部）
+    internal void SetUp(Vector3 up)
+    {
+        UpHang = up;
+        Vector3 run = Vector3.Zero;
+        Quaternion b = Quaternion.Identity;
+        for (int i = 1; i < N; i++) { run += Vector3.Transform(Off[i], b); b = Quaternion.Normalize(b * LocalRot[i]); }
+        run -= up * Vector3.Dot(run, up);
+        OwnAxis = run.LengthSquared() > 1e-6f ? Vector3.Normalize(Vector3.Cross(Vector3.Normalize(run), up)) : Vector3.Zero;
     }
 
     /// 当里层时「往外 / 上」按胯的局部坐标量（里层的位置记在胯的局部，挂胸口的白裙也对得上）；Init 之后同一刻调，挂胯的链算出来和 Init 一样
@@ -452,11 +497,15 @@ sealed class SimRig
     const float MaxFrame = 1f / 20f;        // 一帧最多当 1/20 秒算（卡一下不补）
     const float Teleport = 2f;              // 胯一帧挪超过 2 米 = 瞬移 / 复活 / 换地图：整套回原形
     const int Iters = 3;                    // 每小步「推出 ↔ 定长」来回几遍
+    const float HangFull = 0.71f, HangOff = 0.26f;      // hang：歪 45° 以内全扶，到 75° 慢慢变成不扶（趴下照旧跟身体）
     const float MaxLift = 1f;               // 抵消重力时目标最多往上抬多少米（弹簧太软时 g / ω² 会大得离谱）
     const int LinkIters = 2;                // 横着连每小步来回几遍
     static readonly int[] NoHit = Array.Empty<int>();
     const float LaneOut = 0.17f, LaneTurn = 5f, LaneMax = 0.7f;     // 仰躺时长发各走身体一侧：离中线多远（米）、每差 1 米往那边拐几成、最多几成
     const float BackUp = 0.35f;             // 发根那一面（身体背面）朝上超过这么多 = 趴着
+    const float BackStep = 0.9f;            // 量身体高低时每步走每节长的几成
+    const int BackLook = 8;                 // 绷紧时往前看几步
+    const float LayNear = 0.3f;             // 发根低到够得着地面以后再低这么多米才全按趴着的铺（趴下去的路上慢慢换）
     const float LayFriction = 0.1f;         // 贴着地面铺平的那几节滑动的摩擦（比贴着身体小：折起来的头发才摊得开）
     const float ThinGap = 0.005f;           // 碰细一点的胶囊：换装那一刻离它表面留多少米
     const float ThinMin = 0.005f;           // 细到比这还细（米）就不碰了
@@ -481,6 +530,7 @@ sealed class SimRig
     internal readonly List<SimChain> Chains = new();
     internal readonly List<SimCol> Cols = new();
     internal SimBone Pelvis;
+    internal Vector3 World;     // 这份物理的原点在世界哪里（SimLive 每帧填；SimMesh 读别的部位的链要换算）
     internal SimMesh Mesh;      // 衣服互穿：里层把外层顶在外面（网格采样点，只改显示）；没配 = null
     /// 地面（头 / 胯正下方那块，当平面）：外面每帧填
     internal bool GroundOn;
@@ -522,7 +572,8 @@ sealed class SimRig
     bool _calm, _asleep, _slHas;    // 布落定了 / 能睡的链这一帧睡着 / 平滑位置已经从这次停下开始记了
     bool _standStill;       // 这一帧站着不动（大腿都放下来 + 人连续 StandT 秒没动）：裙子模式的链之间不横着连
     Vector3 _hemUp = Vector3.UnitY;     // 换装那一刻的「上」在胯局部里的方向（大腿弯了多少按它反过来量）
-    bool _hemAny;                       // 有链开了 hemFrom
+    bool _hemAny;                       // 有链开了 hemFrom / linkFit
+    float _fold;                        // 这一帧两条大腿都抬起来几成（HemOpen；没链要用 = 0）
 
     /// 一帧：外面已经把所有 SimBone、地面填好
     internal void Tick(float dt)
@@ -730,6 +781,7 @@ sealed class SimRig
     internal void MeasureThin()
     {
         foreach (SimCol col in Cols) col.Refresh();
+        GroupAxis();
         _hemAny = false;
         _hemUp = Pelvis != null && Pelvis.Ok ? Vector3.Transform(Vector3.UnitY, Quaternion.Inverse(Pelvis.R)) : Vector3.UnitY;
         foreach (SimChain c in Chains)
@@ -760,9 +812,24 @@ sealed class SimRig
                 }
             if (c.P.drape > 0f) DrIndex(c);
             HemPre(c);
+            _hemAny |= c.P.linkFit > 0f && c.Links != null;
             c.KinThigh = KinThighOf(c);
         }
         Mesh?.Init(this);       // 衣服互穿：采样点按这一刻的静止形状还原、存成骨局部偏移
+    }
+
+    /// drapeOwn 的链：同一个挂点的算一片，弯轴取整片平均 —— 各弯各的平面会从肩膀两边拱出去，或者越让越散、中间裂开一条缝
+    void GroupAxis()
+    {
+        foreach (SimChain c in Chains)
+        {
+            c.BendAxis = Vector3.Zero;
+            if (c.P.drapeOwn <= 0f || c.OwnAxis == Vector3.Zero) continue;
+            Vector3 sum = Vector3.Zero;
+            foreach (SimChain o in Chains)
+                if (o.Anchor == c.Anchor && o.P.drapeOwn > 0f) sum += Vector3.Transform(o.OwnAxis, o.RootRot);
+            c.BendAxis = M.Dir(Vector3.Transform(sum, Quaternion.Inverse(c.RootRot)), c.OwnAxis);
+        }
     }
 
     /// kinSideMax 的链：换装那一刻离链根最近的那条大腿胶囊（= 同侧那条）；没开 / 找不到 = -1
@@ -787,8 +854,17 @@ sealed class SimRig
         c.Hem = null;
         c.HemF = -1f;
         int from = (int)c.P.hemFrom;
-        if (from <= 0 || c.P.drape <= 0f) return;
+        if ((from <= 0 && c.P.hemKnee <= 0f) || c.P.drape <= 0f) return;
         var list = new List<HemFix>();
+        for (int i = 1; c.P.hemKnee > 0f && i < c.N; i++)          // 小腿 / 脚：只收原形要离的距离，碰撞面不动
+            for (int k = 0; k < c.Hit[i].Length && k < c.DrNeed[i].Length; k++)
+            {
+                SimCol col = Cols[c.Hit[i][k]];
+                float need0 = c.DrNeed[i][k], need1 = col.Radius + c.P.hemKnee;
+                if (!col.Leg || col.Thigh || col.Box || need0 <= need1) continue;
+                list.Add(new HemFix { I = i, K = k, Need0 = need0, Need1 = need1, R0 = c.HitR[i][k], R1 = c.HitR[i][k] });
+            }
+        if (from <= 0) from = c.N;
         for (int i = from; i < c.N; i++)
             for (int k = 0; k < c.Hit[i].Length && k < c.DrNeed[i].Length; k++)
             {
@@ -806,7 +882,7 @@ sealed class SimRig
     void HemBend()
     {
         if (!_hemAny) return;
-        float f = HemOpen();
+        float f = _fold = HemOpen();
         foreach (SimChain c in Chains)
         {
             if (c.Hem == null || c.HemF == f) continue;
@@ -928,7 +1004,7 @@ sealed class SimRig
     }
 
     /// 链根这一帧末该在哪（顶层链 = 挂点 × 静止偏移，链根骨被挪着的照它的实际位置；分叉的跟父链，算的时候再取）
-    static void Anchor(SimChain c)
+    void Anchor(SimChain c)
     {
         if (c.Parent != null)
         {
@@ -940,6 +1016,16 @@ sealed class SimRig
         c.RootNow = c.RootBone != null && c.RootBone.Ok ? c.RootBone.P : c.Anchor.P + Vector3.Transform(c.RootOff, c.Anchor.R);
         Quaternion a = c.Follow == null ? c.Anchor.R : FollowFrame(c, c.Anchor.R);
         c.DriveNow = Quaternion.Normalize(a * c.RootRot);
+        if (c.P.hang > 0f) Hang(c);
+    }
+
+    /// 挂点歪了：原形整条转回去，让它的「上」对回世界的上（扶 hang 成）—— 低头 / 弯腰时长发和大衣还是垂着，不像板子一样跟着翘起来
+    void Hang(SimChain c)
+    {
+        Vector3 up = M.Dir(Vector3.Transform(c.UpHang, c.DriveNow), Vector3.UnitY);
+        float y = c.P.hangPel > 0f && c.HasBody && Pelvis != null && Pelvis.Ok ? Vector3.Transform(c.UpLocalA, Pelvis.R).Y : up.Y, w = c.P.hang * Ramp((y - HangOff) / (HangFull - HangOff));
+        c.HangRot = w > 0f ? Quaternion.Slerp(Quaternion.Identity, M.FromTo(up, Vector3.UnitY), w) : Quaternion.Identity;
+        if (w > 0f) c.DriveNow = Quaternion.Normalize(c.HangRot * c.DriveNow);
     }
 
     /// 裙子跟大腿：挂点朝向再叠上每根要跟的骨「相对挂点比静止时多转了多少」× 权重（链根位置不动，只让原形跟着摆）
@@ -997,10 +1083,27 @@ sealed class SimRig
         foreach (SimChain c in Chains)
         {
             if (!Kin(c)) continue;
+            if (c.P.kinRate > 0f) { KinTurn(c, dt, snap); continue; }
             float tau = c.KinWant > c.KinAngle ? KinOut : KinIn;
             c.KinAngle = snap || dt <= 0f ? c.KinWant : c.KinAngle + (c.KinWant - c.KinAngle) * (1f - MathF.Exp(-dt / tau));
             if (c.KinAngle > 1e-3f) c.DriveNow = Quaternion.Normalize(M.AngleAxis(c.KinAngle, c.KinAx) * c.DriveNow);
         }
+    }
+
+    /// kinRate 的链：转的方向和角度一起往要的那边换，每秒最多 kinRate 度（snap = 直接到位）。
+    /// ⚠️ 方向当场换的话，站起来时大腿几十毫秒就过完 KinSide 那 15°，前襟从大腿外侧猛甩回来
+    void KinTurn(SimChain c, float dt, bool snap)
+    {
+        Vector3 want = Vector3.Transform(c.KinAx, Quaternion.Inverse(c.Anchor.R)) * c.KinWant;
+        if (snap || dt <= 0f) c.KinVec = want;
+        else
+        {
+            Vector3 d = (want - c.KinVec) * (1f - MathF.Exp(-dt / (c.KinWant > c.KinAngle ? KinOut : KinIn)));
+            float m = d.Length(), most = c.P.kinRate * dt;
+            c.KinVec += m > most ? d * (most / m) : d;
+        }
+        c.KinAngle = c.KinVec.Length();
+        if (c.KinAngle > 1e-3f) c.DriveNow = Quaternion.Normalize(M.AngleAxis(c.KinAngle, Vector3.Transform(c.KinVec, c.Anchor.R)) * c.DriveNow);
     }
 
     /// 外套穿腿：同侧大腿抬过 kinSideFrom～kinSideTo（另一条没抬这么高）时，转的轴从「固定往前」平滑换成「往那条大腿外侧」、上限 kinMax → kinSideMax。
@@ -1099,7 +1202,7 @@ sealed class SimRig
             foreach (SimChain c in _dr)
             {
                 if (i >= c.N) continue;
-                c.DrA[i] = jump || !c.HasDT ? c.DrWant[i] : c.DrA[i] + (c.DrWant[i] - c.DrA[i]) * (c.DrWant[i] > c.DrA[i] ? kOut : kIn);
+                c.DrA[i] = jump || !c.HasDT ? c.DrWant[i] : c.DrA[i] + (c.DrWant[i] - c.DrA[i]) * (c.DrWant[i] > c.DrA[i] ? (c.P.drapeOut > 0f ? 1f - MathF.Exp(-dt / c.P.drapeOut) : kOut) : kIn);
                 c.DrBlock[i] = c.DrWant[i] > 0.5f;
                 c.DT1[i] = c.DT1[i - 1] + (c.DrA[i] > 1e-3f ? Vector3.Transform(c.DrD[i], Quaternion.CreateFromAxisAngle(c.DrAxisN, c.DrA[i] * M.Rad)) : c.DrD[i]);
             }
@@ -1134,7 +1237,7 @@ sealed class SimRig
         }
         c.DrSag = sag > 1e-3f;
         c.DrUn = c.DrSag ? Quaternion.Slerp(Quaternion.Identity, M.FromTo(M.Dir(upW, Vector3.UnitY), Vector3.UnitY), sag) : Quaternion.Identity;
-        Vector3 axis = KinAxis(c);
+        Vector3 axis = c.BendAxis != Vector3.Zero ? Vector3.Normalize(Vector3.Transform(c.BendAxis, c.DriveNow)) : c.P.hangPel > 0f ? Vector3.Transform(KinAxis(c), c.HangRot) : KinAxis(c);
         c.DrAxis = c.DrSag ? Vector3.Transform(axis, c.DrUn) : axis;
         c.DrAxisN = Vector3.Normalize(c.DrAxis);
         Quaternion b = c.DriveNow;
@@ -1225,7 +1328,10 @@ sealed class SimRig
                 if (s <= 0f) { hi = deg; break; }
                 if (s < bestShort) { bestShort = s; best = deg; }
                 lo = deg;
-                if (deg >= max) { ok = false; return best; }
+                if (deg < max) continue;
+                if (h > 0f && c.P.drapeRetry > 0f) { c.DrOwn[i] = 0f; return DrSearch(c, i, p0, max, all, out ok); }
+                ok = false;
+                return best;
             }
         }
         for (int it = 0; it < DrBisect; it++)
@@ -1260,12 +1366,12 @@ sealed class SimRig
     {
         int[] hit = c.Hit[i], idx = c.DrIdx[i];
         float[] need = c.DrNeed[i];
-        float worst = float.MinValue;
+        float worst = float.MinValue, cut = c.P.hemKnee > 0f ? 1f - (1f - c.P.hemCut) * _fold : 1f;
         foreach (int k in idx)
         {
             SimCol col = Cols[hit[k]];
             if (!col.Live) continue;
-            float s = need[k] - (x - M.OnSegment(x, col.ANow, col.AbNow, col.DenNow)).Length();
+            float s = need[k] - (x - (cut < 1f && col.Thigh ? M.OnSegment(x, col.ANow, col.AbNow * cut, col.DenNow * cut * cut) : M.OnSegment(x, col.ANow, col.AbNow, col.DenNow))).Length();
             if (!(s > worst)) continue;
             worst = s;
             if (worst > 0f && !full) return worst;
@@ -1311,7 +1417,7 @@ sealed class SimRig
                     float m = d.Length();
                     if (m <= lim || m < 1e-6f) continue;
                     bool bc = c.DrBlock[i], bo = o.DrBlock[i];
-                    float k = bc && bo ? MathF.Min(c.DrLie, o.DrLie) : 1f;
+                    float k = bc && bo && c.P.hangPel <= 0f ? MathF.Min(c.DrLie, o.DrLie) : 1f;
                     if (k <= 0f) continue;
                     float wc = bc == bo ? 0.5f : bc ? 0f : 1f;
                     Vector3 fix = d * ((m - lim) / m);
@@ -1516,7 +1622,6 @@ sealed class SimRig
         SimChain a = c.LayerA[i], b = c.LayerB[i];
         if ((a == null && b == null) || !_pelOk) return x;
         Vector3 xl = Vector3.Transform(x - _pelP, _pelInv);
-        if (!LayerFacing(c, i, a, b, xl)) return x;
         bool rad = c.LayerRadial;
         float sa = rad ? LayerShortR(a, xl, c.Len[i], c.LayerGa[i]) : LayerShort(a, xl, c.Len[i], c.LayerGa[i]);
         float sb = rad ? LayerShortR(b, xl, c.Len[i], c.LayerGb[i]) : LayerShort(b, xl, c.Len[i], c.LayerGb[i]);
@@ -1525,7 +1630,7 @@ sealed class SimRig
         float wa = na ? 0f : nb ? 1f : c.LayerW[i];
         float need = (na ? 0f : sa * wa) + (nb ? 0f : sb * (1f - wa));
         Vector3 dir = rad ? Flat(xl, (a ?? b).UpLocalA) : (na ? Vector3.Zero : a.OutLocal * wa) + (nb ? Vector3.Zero : b.OutLocal * (1f - wa));
-        if (need <= 1e-5f || dir.LengthSquared() < 1e-8f) return x;
+        if (need <= 1e-5f || dir.LengthSquared() < 1e-8f || !LayerFacing(c, i, a, b, xl)) return x;     // 方位放最后看：多数时候根本不用推
         xl += Vector3.Normalize(dir) * MathF.Min(need, LayerPushV * h);
         return _pelP + Vector3.Transform(xl, _pelR);
     }
@@ -1637,7 +1742,7 @@ sealed class SimRig
                     SimChain o = c.Links[j];
                     float[] l0 = c.LinkL0[j];
                     if (o == null || skip[j] || l0 == null || !o.Live || o.Asleep || o.P.linkSlack <= 0f) continue;  // 每对只做一次（睡着的不动）
-                    if (_standStill && c.P.drape > 0f && o.P.drape > 0f) continue;
+                    if (_standStill && c.P.drape > 0f && o.P.drape > 0f && c.P.hangPel <= 0f) continue;      // 大衣（hangPel）站定了也连着，不然背后开衩一站住就张开
                     int n = Math.Min(Math.Min(c.N, o.N), l0.Length);
                     for (int i = 1; i < n; i++)
                     {
@@ -1645,6 +1750,7 @@ sealed class SimRig
                         float lim = l0[i] * k1;
                         if (d.LengthSquared() < lim * lim * 0.9999f) continue;      // 粗比：明显没拉到上限（下面那句本来也会 continue），不用开方
                         float m = d.Length();
+                        if (_fold > 0f && c.P.linkFit > 0f && c.HasDT && o.HasDT) lim += MathF.Max(0f, (o.DT1[i] - c.DT1[i]).Length() - lim) * _fold;
                         if (m <= lim || m < 1e-6f) continue;
                         bool tc = c.Touch[i], to = o.Touch[i];
                         float wc = tc ? (to ? 0.5f : 0f) : (to ? 1f : 0.5f);
@@ -1859,7 +1965,7 @@ sealed class SimRig
     }
 
     /// 从 x（相对胶囊 A 端）沿单位方向 n 走多远才出轴 ab、半径 rr 的圆柱（ab 为 0 = 球）；n 差不多顺着轴就 0（照常径向推）
-    static float ExitAlong(Vector3 x, Vector3 n, Vector3 ab, float rr)
+    internal static float ExitAlong(Vector3 x, Vector3 n, Vector3 ab, float rr)
     {
         float len2 = ab.LengthSquared();
         Vector3 w = len2 > 1e-12f ? ab / MathF.Sqrt(len2) : Vector3.Zero;
@@ -1911,9 +2017,8 @@ sealed class SimRig
     {
         SimParams p = c.P;
         if (p.hold <= 0f) { c.HasTgt = false; return; }
-        float lift = p.gravity * p.lift * c.Upright;
         bool lay = p.lay > 0f && GroundOn;
-        if (p.lay > 0f) Array.Clear(c.Laid);
+        if (p.lay > 0f) { Array.Clear(c.Laid); c.Back = 0f; }
         SimChain q = c.Parent;
         bool onParent = q != null && q.HasTgt;
         Quaternion b = onParent ? Quaternion.Normalize(q.TgtRot[c.ParentAt] * c.RootRot) : c.Drive;
@@ -1924,6 +2029,7 @@ sealed class SimRig
         {
             for (int i = 1; i < c.N; i++) c.Tgt[i] = a >= 1f ? c.DT1[i] : Vector3.Lerp(c.DT0[i], c.DT1[i], a);
             if (c.HasKids) Array.Copy(c.DR1, c.TgtRot, c.N);
+            if (lay) LayBack(c, x);
         }
         else if (!lay || !LayOut(c, x, b))
             for (int i = 1; i < c.N; i++)
@@ -1933,6 +2039,7 @@ sealed class SimRig
                 c.Tgt[i] = x;
                 c.TgtRot[i] = b;
             }
+        float lift = p.gravity * p.lift * MathF.Max(c.Upright, c.Back);      // 铺在背上的那份重力由背托着
         for (int i = 1; i < c.N; i++)
         {
             float w = HoldW(p, c, i);
@@ -1959,15 +2066,17 @@ sealed class SimRig
         return m < 1e-5f ? GroundN * n : flat * (MathF.Sqrt(len * len - n * n) / m) + GroundN * n;
     }
 
-    /// 头发够得着地面时的原形（返回 false = 用不上，照平时的来：离地比整条还长、或者趴着 —— 头发在背上，照老办法被身体挡在外面）。
+    /// 头发够得着地面时的原形（返回 false = 用不上，照平时的来：离地比整条还长）；趴着走 OverBack。
     /// ⚠️ 单独一个函数：写进 Hold 的循环里，站着走着也会慢三成
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     bool LayOut(SimChain c, Vector3 x, Quaternion b)
     {
-        if (Vector3.Dot(x - GroundP, GroundN) >= c.P.ground + c.Length) return false;
+        float near = c.P.ground + c.Length - Vector3.Dot(x - GroundP, GroundN);
+        if (near <= 0f) return false;
         float lie = c.HasBody ? Lying(x) : 0f;
         Quaternion body = lie > 0f ? Quaternion.Normalize(Pelvis.R * c.BodyRot) : b;
         Vector3 side = lie > 0f ? Vector3.Transform(c.OutLocal, Pelvis.R) : Vector3.Zero;
+        if (lie > 0f && Vector3.Dot(Vector3.Transform(BackLocal(), Pelvis.R), GroundN) > BackUp) return OverBack(c, x, b, side, lie * Ramp(near / LayNear));
         if (Vector3.Dot(side, GroundN) > BackUp) return false;
         for (int i = 1; i < c.N; i++)
         {
@@ -1985,6 +2094,14 @@ sealed class SimRig
         return true;
     }
 
+    /// 裙子模式的长发趴着时也铺到背上（站着 / 蹲着 / 仰躺照旧按垂搭原形）：原来的样子跟着抬起来的头平平伸出去，像翅膀一样架在背上面
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    void LayBack(SimChain c, Vector3 x)
+    {
+        float near = c.P.ground + c.Length - Vector3.Dot(x - GroundP, GroundN), lie = near > 0f && c.HasBody ? Lying(x) : 0f;
+        if (lie > 0f && Vector3.Dot(Vector3.Transform(BackLocal(), Pelvis.R), GroundN) > BackUp) OverBack(c, x, Quaternion.Identity, Vector3.Transform(c.OutLocal, Pelvis.R), lie * Ramp(near / LayNear));
+    }
+
     /// 仰躺：从 x 先直直落到地面，余下的长度顺着身体（along）铺开、慢慢靠到自己那一侧（side）。
     /// ⚠️ 走向照身体、不照头：照头的话她一转头整条就横着扫过去，在脖子和枕着的胳膊边上挤成一团再弹开（发尾抖）
     Vector3 Spread(SimChain c, int i, Vector3 x, Vector3 along, Vector3 side)
@@ -1996,6 +2113,84 @@ sealed class SimRig
         side = M.Dir(side - flat * Vector3.Dot(side, flat), Vector3.Zero);
         flat = M.Dir(flat + side * Math.Clamp((LaneOut - Vector3.Dot(x - Pelvis.P, side)) * LaneTurn, -LaneMax, LaneMax), Vector3.Zero);
         return flat * MathF.Sqrt(MathF.Max(0f, len * len - n * n)) + GroundN * n;
+    }
+
+    Vector3 _back;
+    int _backOf = -1;
+
+    /// 后背朝哪（胯的局部）：铺开的那几条长发往外的方向加起来（左右抵消，剩下朝后的）；只有一侧的就用它自己的
+    Vector3 BackLocal()
+    {
+        if (_backOf == Chains.Count) return _back;
+        Vector3 sum = Vector3.Zero;
+        foreach (SimChain c in Chains) if (c.P.lay > 0f && c.HasBody) sum += c.OutLocal;
+        _backOf = Chains.Count;
+        return _back = M.Dir(sum, Vector3.Zero);
+    }
+
+    /// 趴着：从发根往脚那头铺在背上，两条各走脊椎一侧；身体在哪儿就从它上面盖过去，过了身体落到地上（w = 从原来的样子换过去几成）。
+    /// ⚠️ 原来的样子从头直直扎进肩膀和地里：弹簧往里拉、身体往外推，头发折成一团，一转头就从胳膊一边弹到另一边
+    bool OverBack(SimChain c, Vector3 x, Quaternion b, Vector3 side, float w)
+    {
+        if (w <= 0f) return false;
+        c.Back = w;
+        c.BkWay ??= new Vector3[c.N];
+        c.BkTop ??= new float[c.N];
+        c.BkRun ??= new float[c.N];
+        Vector3 down = Vector3.Transform(-c.UpLocalA, Pelvis.R);
+        down = M.Dir(down - GroundN * Vector3.Dot(down, GroundN), Vector3.Zero);
+        side -= GroundN * Vector3.Dot(side, GroundN);
+        side = M.Dir(side - down * Vector3.Dot(side, down), Vector3.Zero);
+        float y = Vector3.Dot(x - GroundP, GroundN), run = 0f;
+        Vector3 q = x - GroundN * y, z = x;
+        for (int i = 1; i < c.N; i++)       // 先沿着要铺的路线量身体有多高
+        {
+            c.BkWay[i] = M.Dir(down + side * Math.Clamp((c.P.layLane - Vector3.Dot(q - Pelvis.P, side)) * LaneTurn, -LaneMax, LaneMax), Vector3.Zero);
+            q += c.BkWay[i] * (c.Len[i] * BackStep);
+            c.BkRun[i] = run += c.Len[i] * BackStep;
+            c.BkTop[i] = TopAt(q, c.P.ground, c.P.layGap + (c.P.layGapTip - c.P.layGap) * c.Frac[i] * c.Frac[i]);
+        }
+        run = 0f;
+        for (int i = 1, k = 1; i < c.N; i++)        // 再像绷紧的绳子一样拉过去：前面有比现在高的就直接奔它去，没有就斜着往下落
+        {
+            while (k < c.N - 1 && c.BkRun[k] < run + 0.005f) k++;
+            float slope = -1f, len = c.Len[i];
+            for (int j = k; j < Math.Min(c.N, k + BackLook); j++)
+                if (c.BkRun[j] > run + 0.004f) slope = MathF.Max(slope, (c.BkTop[j] - y) / (c.BkRun[j] - run));
+            slope = MathF.Min(slope, 3f);
+            float go = len / MathF.Sqrt(1f + slope * slope);
+            z += c.BkWay[k] * go + GroundN * (slope * go);
+            run += go;
+            y += slope * go;
+            x += Vector3.Transform(c.Off[i], b);
+            b = Quaternion.Normalize(b * c.LocalRot[i]);
+            c.Tgt[i] = Vector3.Lerp(c.P.drape > 0f ? c.Tgt[i] : x, z, w);
+            if (c.P.drape <= 0f) c.TgtRot[i] = b;
+        }
+        return true;
+    }
+
+    SimCol[] _over;
+    int _overOf = -1;
+
+    /// 地面上这一点（q）往上看，身体（Over 的那些）最高到哪、再垫高 gap（米，从地面算；至少是地面上留的那一点）
+    float TopAt(Vector3 q, float ground, float gap)
+    {
+        if (_overOf != Cols.Count) { _over = Cols.FindAll(c => c.Over && !c.Box).ToArray(); _overOf = Cols.Count; }
+        float top = ground;
+        foreach (SimCol col in _over)
+        {
+            if (!col.Live) continue;
+            float r = col.Radius + gap, far = col.Rb + gap;
+            Vector3 o = col.Cb - q;
+            float up = Vector3.Dot(o, GroundN);
+            if (up + far <= top || o.LengthSquared() - up * up > far * far) continue;     // 够不到现在这么高、或者不在它上方
+            Vector3 a = q - col.A;
+            float u = ExitAlong(a, GroundN, col.Ab, r), t = Vector3.Dot(a + GroundN * u, col.Ab);
+            if (u <= 0f || t < 0f || t > col.Den) u = MathF.Max(ExitAlong(a, GroundN, Vector3.Zero, r), ExitAlong(a - col.Ab, GroundN, Vector3.Zero, r));     // 过了胶囊两头：按头上那个球
+            if (u > top) top = u;
+        }
+        return top;
     }
 
     /// 躺 / 趴下去几成（0～1）：链根和胯水平隔开多远
@@ -2060,7 +2255,7 @@ sealed class SimRig
             for (int k = 0; k < hit.Length; k++)
             {
                 SimCol col = Cols[hit[k]];
-                if (!col.Live || rr[k] == 0f) continue;
+                if (!col.Live || rr[k] == 0f || col.Soft) continue;
                 if (rr[k] < 0f && (col.Box || col.Radius + rr[k] < ThinMin)) continue;     // 负的 = 这一节碰一条比原来细的胶囊（粗细按换装那一刻量，见 MeasureThin）；盒子不认
                 if (col.Far(x, rr[k])) continue;        // 粗判：肯定够不着（推出来也是原样返回），不算
                 x = col.PushOutStep(x, rr[k]);
@@ -2089,7 +2284,7 @@ sealed class SimRig
             if (i + 1 < n) v -= c.D[i + 1] * (s / h);
             if (c.Push[i].LengthSquared() > 1e-14f)
             {
-                float fr = lay && c.Laid[i] ? LayFriction : fr0;
+                float fr = lay && (c.Laid[i] || c.Back > 0.5f) ? LayFriction : fr0;
                 Vector3 nrm = Vector3.Normalize(c.Push[i]);
                 Vector3 rel = v - body;
                 float vn = Vector3.Dot(rel, nrm);
@@ -2187,8 +2382,10 @@ sealed class SimMesh
         // 这一帧（骨盆局部）：在不在表管的高度里、水平离竖轴（向量 / 距离）、表里的位置
         internal bool[] Ok;
         internal Vector3[] Hz;
+        internal Vector3[] P;           // 这一帧在哪（骨盆局部；只有 Caps 的那一遍记）
         internal float[] R, Fa, Fb;
         internal float[] Wb;            // 离表的上下沿多近（0～1，EdgeFade 格以内渐变）
+        internal bool Direct;           // 点稀（平均一根骨用不到两次）：不先换成矩阵，直接按骨的位置 / 朝向蒙皮
     }
 
     internal SimChain[] Chains;         // 配置里按链根名列的链
@@ -2196,12 +2393,87 @@ sealed class SimMesh
     internal float Gap, CellAz, CellH, BandLo, BandHi;      // 缝（米）、表格的方位（度）/ 高（米）、表管的高度范围（骨盆上，米）
     internal Layer Inner, Outer;
     internal float ExcessMax;           // 调试看：静止形状里里层最多露出多少（米）
+    // 阿斯缇亚 W 三层（迷彩裙 → 衬衫 → 外套）：一遍一对，前一遍让过的那层后一遍当里层
+    internal SimMesh Next, Prev;        // 接着做的下一遍 / 前一遍（没有 = null，和原来一样）
+    internal bool Sphere;               // 从竖轴上 Center 高（骨盆上，米）那一点往四面推（CellH / BandLo / BandHi = 仰角，度）：抬腿那侧往上往外翻；不开 = 从竖轴水平往外推
+    internal float Center;
+    internal float GateLo, GateHi;      // 大腿抬到 GateLo 度开始做这一遍、GateHi 度全做（没写 = 一直做）
+    internal int Reps = 1;              // 这一遍里「量 → 让」最多来回几次（往上翻的那遍：链短，一次让完按长度收回来就不够了）；只对前一遍已经让过的链有用
+    internal bool ShareInner;           // 第一遍的里层这一遍也当里层（外套那遍的裙子点）：第一遍这一帧蒙好、量好的直接用，不重算（两遍的表格要一样）
+    Layer _shared;                      // = 第一遍的 Inner（没开 = null）
+    float[] _shEx;                      // 它对着这一遍的外层：静止形状里就露出多少
+    SimMesh _first;                     // 第一遍
+    bool[] _inPrev;                     // _order 里每条链前一遍管不管（管的话它这一帧摆好了就不再摆）
+    bool _lean;                         // 三层配置：没被让的链不重摆（两层的 B 照原来，一位不差）
+    bool[] _needLm;                     // 这条链要不要先换成骨盆局部的矩阵
+    const float Every = 1f / 170f;      // 三层配置：离上次量不到这么多秒的帧不重新量，把上次让开的量套在这一帧的物理上（240 帧 = 两帧量一次；170 帧以下每帧都量）
+    float _since;                       // 离上次量过了多久
+    bool _solved;                       // 量过、上次的量还能接着用
+    bool _live;                         // 这一帧的显示摆好了（后一遍接着用）
+    float _gate = 1f;                   // 这一帧做几成
+    int[] _showK;                       // _show 里每条链在 Chains 里的下标
+    bool[] _still;                      // 这一帧没被让的链（不用重摆）
+    Vector3[][] _acc2, _ofs2, _sum2;    // 前一遍已经让过的链这一遍再让一次（W 的衬衫：先横着让，还露着的再往上翻）：另外要让的量 / 平滑后的 / 加上前一遍的（按 Chains 下标；不用再让的 = null）
+    bool _more;                         // 上一帧这一遍另外让过（门关上后还要收回来）
     internal int[] Pivot;               // 挂点能整片转开的链（Chains 下标；null = 没有）
     internal float PivotMax;            // 最多转几度
     float[] _pvWant;                    // 这一帧每条链要转几度（弧度；Shove 里取各点要的最大）
     float _pvGate;                      // 这一帧门开了几成（0～1，按大腿抬角）
     Vector3[] _pvLev;                   // 这一帧每条能转的链：挂点每转一弧度链根往哪挪多少（世界，米）
     int[] _pvK;                         // 外层每点主要挂在哪条能转的链上（-1 = 不挂能转的链；整个 null = 没有能转的）
+    internal int BendBy = -1;           // 从哪条链的挂点（胸口）量里外；-1 = 胯上一根直的轴
+    internal float BendUp;              // 胸口中心在那根骨上面多少米
+    internal int[] ColIdx;              // 这一遍的里层是几根胶囊（上臂；SimRig.Cols 的下标）：外层的点从胸口往外看，陷在胶囊里就顶到它外面。胳膊抬起来时肩口的布被它带着抬，不再从布里穿出来
+    internal float[][] ColEnds;         // 每根胶囊两头静止时在哪（[家链, 框架里的 x, y, z]，两条一根）
+    Vector3[] _colDir;                  // 每根胶囊静止时朝哪（换装那一刻，单位长；没写 = null）
+    internal float[] ColR;              // 每个外层点要离胶囊的轴多远（米；生成器算好：胶囊粗细 + 缝，静止时本来就比这近的按静止时那么近 = 静止时一点不顶）
+    internal int[][] Free;              // 能整片挪开的几块（Chains 下标，一块可以是几条链；都只有一节骨）
+    sealed class Slab                   // 一块：它的外层点、每点挂在这块上几成、挂在哪根骨（胸口）；中心、这一帧要的 / 画出来的 平移（米）和转动（轴 × 弧度）都在那根骨的局部
+    {
+        internal int[] K, S;
+        internal float[] W;
+        internal SimChain Of;           // 挂在哪根骨 = 这条链的挂点（⚠️ 每次现取：换装那一刻挂点会临时换成静止替身，存下来就是死的）
+        internal SimBone A => Of.Anchor;
+        internal Vector3[] Rest;        // 每根胶囊静止时朝哪（那根骨的局部，单位长）
+        internal Vector3 C, T, V, T1, V1;
+    }
+    Slab[] _slab;                       // null = 没有
+    internal float[][] Follow;          // 链根跟着某一块一起挪的链：[Chains 下标, 第几块, 跟几成]
+    int[] _folOf;                       // 每条链是 Follow 里的第几条（-1 = 不跟）
+    int[] _slabOf;                      // 每条链在哪一块（-1 = 不在）
+    Vector3[] _restAt;                  // 换装那一刻每个外层点静止时在哪（只有整块抬的那遍留着）
+    bool[] _slabPt;                     // 每个外层点主要挂在能挪的块上（不再按节分）
+    SimCol[] _cols;
+    float[] _capNeed;                   // 这一帧每个外层点要被胶囊顶出去多少
+    internal float EaseIn, EaseOut;     // 让出去 / 收回来的平滑时间（秒；EaseOut = 0 → 照旧：立刻让、0.03 秒收）。走路一步一颠，要让的量跟着一步一跳，头发 / 披肩 / 袖子就一直抖；慢慢收 = 走着时停在让开的位置
+    Quaternion _easeR; bool _easeHas;   // 上次平滑时胯的朝向：让的量跟着人转（不然一转身还朝着原来那边）
+    internal float Gain = MaxGain;      // 这一遍里一个点的量分给节点时最多放大几倍（几层布接着让的话，一层放大一次、越往外推得越过头）
+    internal int[] Tie;                 // 画出来时同一节不许比站好时离得更远的两条链（null = 没有）
+    float[] _tieL;                      // 站好时每节隔多远（米）
+    const float BendR = 0.22f;          // 胸口中心以上：仰角 × 它 = 表里的高（米）
+    internal bool RestBody;             // 静止形状按静止骨架摆
+    bool Bend => BendBy >= 0;
+    SimRig[] _far;                      // 每条链：在别的部位的物理里的话 = 那一份（只读它显示出来的样子，不改）；自己的 = null
+    Vector3 Shift(int k) => _far[k] == null ? Vector3.Zero : _far[k].World - _own.World;
+    SimRig _own;
+    SimBone _chest;                     // 胸口那根骨
+    Vector3 _chestUp = Vector3.UnitY;   // 站直时「上」在它里面的方向
+    Vector3 _bc;                        // 这一帧胸口中心在哪（骨盆局部）
+    internal bool BendHip;              // 胸口以下按身体中线量（胸口 → 胯，胯以下竖直）；不开 = 从胸口竖直往下。弯腰时胸口比胯靠前二十几厘米，竖线早不在裙子中间了，斜着量会把 3 厘米的重叠算成 9 厘米
+    internal float RootSoft;            // 外层的链离链根这么多米以内少让（0 → 全让渐变；0 = 都全让）
+    internal int[] Near;                // 里层贴着外层根部的点（兜帽 × 长发；null = 没有）：另记一张表，不按 RootSoft 打折，陷进去 NearSlack 米以内不管
+    internal float NearSlack;
+    internal float[] NearBy;            // 每条链（Chains 的顺序）让它们几成（null = 都全让）：只有正中那几束盖着兜帽，两边的别跟着往外鼓
+    bool[] _nearPt;                     // 里层每个点是不是（null = 没有）
+    float[] _dnNear;                    // 它们的「要让」表（同 _dn）
+    float[] _shRaw;                     // 每一份没按 RootSoft 打折的占几成（同 _shA）
+    internal bool LayUp;                // 外层是会铺在背上的长发：铺着的时候（SimChain.Back 过半）改成往上量 —— 表变成「左右 × 身体长」的地形图，格里 = 布最高到哪
+    bool _laid;                         // 这一帧就是这样量的
+    Vector3 _ln, _lx, _ly;              // 往上 / 左右 / 沿身体（胯局部）
+    const float LayCell = 0.04f, LayBase = 1f;          // 左右一格多宽（米）；高度从胸口中心下面 1 米算起（保证是正数）
+    const float LayMore = 0.02f;        // 铺着时缝再多留这么多米：发束有厚度，采样点按站着挑的，底下还会垂出来一点
+    Vector3 _bh;                        // 这一帧胸口中心比胯偏出去的水平那一截
+    float _by = 1f;                     // 胸口中心比胯高多少（米）
     bool _ready;
     Vector3 _up = Vector3.UnitY, _ax = Vector3.UnitX, _az = Vector3.UnitZ;     // 骨盆局部：上、两条水平轴（换装那一刻量）
     float[] _hw, _hr;                   // 格点（方位 _na × 高 _nh + 1）：摊外层时 = 权重和、权重 × 离竖轴距离的和；FillOuter 收尾后 = 满几成（0～1）、外层离竖轴多远
@@ -2221,10 +2493,33 @@ sealed class SimMesh
     bool _hasLast;
     readonly List<(int K, int N, float A)> _share = new(8);
 
-    /// 换装那一刻：所有链按挂点摆回静止形状 → 每个采样点在家链框架里还原 → 存成各骨的局部偏移；有一样不对就整个不做（显示 = 物理）
+    /// 换装那一刻，每一遍各自准备
     internal void Init(SimRig rig)
     {
-        _ready = false;
+        for (SimMesh m = this; m != null; m = m.Next)
+        {
+            if (!m.RestBody || m.Chains == null || rig.Pelvis == null) { m.InitOne(rig); continue; }
+            var real = new SimBone[m.Chains.Length];        // 先把挂点换成「静止骨架摆在现在的胯上」的替身，量完换回来
+            for (int k = 0; k < real.Length; k++)
+            {
+                SimChain c = m.Chains[k];
+                real[k] = c?.Anchor;
+                if (c != null && c.HasAr && c.Anchor != null) c.Anchor = new SimBone { Ok = true, P = rig.Pelvis.P + Vector3.Transform(c.ArP, rig.Pelvis.R), R = Quaternion.Normalize(rig.Pelvis.R * c.ArR) };
+            }
+            try { m.InitOne(rig); }
+            finally { for (int k = 0; k < real.Length; k++) if (m.Chains[k] != null) m.Chains[k].Anchor = real[k]; }
+            m._chest = m.Bend ? m.Chains[m.BendBy].Anchor : null;
+        }
+    }
+
+    /// 所有链按挂点摆回静止形状 → 每个采样点在家链框架里还原 → 存成各骨的局部偏移；有一样不对就这一遍不做（显示 = 物理）
+    void InitOne(SimRig rig)
+    {
+        _ready = _live = _solved = false;
+        _since = 0f;
+        _own = rig;
+        _far = new SimRig[Chains?.Length ?? 0];
+        for (int k = 0; k < _far.Length; k++) if (Chains[k]?.Rig != null && Chains[k].Rig != rig) _far[k] = Chains[k].Rig;
         if (Chains == null || Inner == null || Outer == null || rig.Pelvis == null || !rig.Pelvis.Ok) return;
         foreach (SimChain c in Chains)
             if (c == null || !c.Ready || (c.Parent == null && (c.Anchor == null || !c.Anchor.Ok))) return;
@@ -2238,21 +2533,44 @@ sealed class SimMesh
         }
         if (!Bind(Inner, rx, rr) || !Bind(Outer, rx, rr)) return;
         ShareRest(rx);
+        _colDir = ColIdx == null || ColEnds == null || ColEnds.Length != ColIdx.Length * 2 ? null : new Vector3[ColIdx.Length];
+        for (int i = 0; _colDir != null && i < _colDir.Length; i++) _colDir[i] = M.Dir(RestPoint(ColEnds[i * 2 + 1], rx) - RestPoint(ColEnds[i * 2], rx), Vector3.UnitY);
+        _tieL = Tie == null ? null : new float[Chains[Tie[0]].N];
+        for (int i = 0; _tieL != null && i < _tieL.Length; i++) _tieL[i] = (rx[Tie[0]][i] - rx[Tie[1]][i]).Length();
         _up = M.Dir(Vector3.Transform(Vector3.UnitY, Quaternion.Inverse(rig.Pelvis.R)), Vector3.UnitY);
+        if (RestBody && Bend && Chains[BendBy].HasAr)       // 「上」也按静止骨架的，换装那一刻胯歪着也不要紧
+            _up = M.Dir(Vector3.Transform(Vector3.Transform(Chains[BendBy].UpHang, Chains[BendBy].RootRot), Chains[BendBy].ArR), _up);
         _ax = M.Dir(Vector3.Cross(_up, MathF.Abs(_up.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitX), Vector3.UnitX);
         _az = Vector3.Cross(_ax, _up);
+        if (Bend)
+        {
+            SimChain oc = Chains[BendBy];
+            _chest = oc.Anchor;
+            _chestUp = M.Dir(Vector3.Transform(oc.UpHang, oc.RootRot), Vector3.UnitY);
+            BendNow(rig.Pelvis.P, Quaternion.Inverse(rig.Pelvis.R), Vector3.Zero);
+        }
         PivotInit(rx, rig.Pelvis.P);
+        _cols = ColIdx == null || ColR == null || ColR.Length != Outer.N ? null : Array.ConvertAll(ColIdx, i => i >= 0 && i < rig.Cols.Count ? rig.Cols[i] : null);
+        _capNeed = _cols == null ? null : new float[Outer.N];
+        Outer.P = _cols == null ? null : new Vector3[Outer.N];
         _na = Math.Max(4, (int)MathF.Ceiling(360f / MathF.Max(1f, CellAz)));
         _nh = Math.Max(1, (int)MathF.Ceiling((BandHi - BandLo) / MathF.Max(1e-3f, CellH)));
         _hw = new float[_na * (_nh + 1)];
         _hr = new float[_hw.Length];
         _dn = new float[_hw.Length];
+        _nearPt = Near == null || Near.Length == 0 ? null : new bool[Inner.N];
+        _dnNear = _nearPt == null ? null : new float[_hw.Length];
+        for (int i = 0; _nearPt != null && i < Near.Length; i++) if (Near[i] >= 0 && Near[i] < Inner.N) _nearPt[Near[i]] = true;
         Cache(Inner);
         Cache(Outer);
         Alloc(rig);
+        for (_first = this; _first.Prev != null; ) _first = _first.Prev;
+        _shared = ShareInner && _first != this && _first._ready ? _first.Inner : null;
+        if (ShareInner && _shared == null) return;
         RestExcess(rig.Pelvis.P, Quaternion.Inverse(rig.Pelvis.R));
+        Slabs();
         _ready = true;
-        Off();
+        OffOne();
     }
 
     /// 每层「这一帧」的缓存
@@ -2271,11 +2589,12 @@ sealed class SimMesh
         for (int k = 0; k < Chains.Length; k++)
         {
             SimChain c = Chains[k];
-            c.ShowX = new Vector3[c.N]; c.ShowB = new Vector3[c.N]; c.ShowAcc = new Vector3[c.N]; c.ShowOff = new Vector3[c.N];
-            c.ShowR = new Quaternion[c.N];
             _push[k] = new Vector3[c.N];
             _pmax[k] = new float[c.N];
             _parent[k] = Array.IndexOf(Chains, c.Parent);
+            if (_far[k] != null) continue;          // 别的部位的链：显示归它那边管
+            c.ShowX = new Vector3[c.N]; c.ShowB = new Vector3[c.N]; c.ShowAcc = new Vector3[c.N]; c.ShowOff = new Vector3[c.N];
+            c.ShowR = new Quaternion[c.N];
         }
         _lp = new Vector3[Chains.Length][]; _lr = new Quaternion[Chains.Length][]; _lm = new Matrix4x4[Chains.Length][];
         _ap = new Vector3[Chains.Length]; _ar = new Quaternion[Chains.Length]; _am = new Matrix4x4[Chains.Length];
@@ -2284,7 +2603,27 @@ sealed class SimMesh
         order.Sort((a, b) => rig.Chains.IndexOf(a).CompareTo(rig.Chains.IndexOf(b)));
         _order = order.ToArray();
         _show = ShowChains();
-        _hasLast = false;
+        _showK = new int[_show.Length];
+        _still = new bool[_show.Length];
+        _acc2 = _ofs2 = _sum2 = null;
+        for (int j = 0; j < _show.Length; j++)
+        {
+            int k = _showK[j] = Array.IndexOf(Chains, _show[j]);
+            bool again = false;
+            for (SimMesh m = Prev; m != null; m = m.Prev) again |= m._show != null && Array.IndexOf(m._show, _show[j]) >= 0;
+            if (!again) continue;
+            _acc2 ??= new Vector3[Chains.Length][]; _ofs2 ??= new Vector3[Chains.Length][]; _sum2 ??= new Vector3[Chains.Length][];
+            int n = _show[j].N;
+            _acc2[k] = new Vector3[n]; _ofs2[k] = new Vector3[n]; _sum2[k] = new Vector3[n];
+        }
+        _hasLast = _more = false;
+        _inPrev = new bool[_order.Length];
+        for (int j = 0; j < _order.Length; j++)
+            for (SimMesh m = Prev; m != null && !_inPrev[j]; m = m.Prev) _inPrev[j] = m.Chains != null && Array.IndexOf(m.Chains, _order[j]) >= 0;      // 前面哪一遍管过都算（隔着一遍的也不能从头再来）
+        _lean = Prev != null || Next != null || Bend;
+        foreach (SimChain c in _order) if (!_inPrev[Array.IndexOf(_order, c)] && _far[Array.IndexOf(Chains, c)] == null) c.ShowPhys = _lean;     // 第一次见到这条链：先当不会挪
+        foreach (SimChain c in _show) c.ShowPhys = false;
+        PickDirect();
     }
 
     /// 会被让的链：外层点挂在它某一节上的，加上挂在这些链上的分叉链（父链在前）
@@ -2292,6 +2631,7 @@ sealed class SimMesh
     {
         var on = new bool[Chains.Length];
         for (int e = 0; e < Outer.BC.Length; e++) if (Outer.BC[e] >= 0 && Outer.BN[e] >= 0) on[Outer.BC[e]] = true;
+        if (Follow != null) foreach (float[] f in Follow) if (f is { Length: 3 } && (int)f[0] >= 0 && (int)f[0] < on.Length) on[(int)f[0]] = true;      // 跟着肩口挪的绳子自己没有外层点，也要摆
         var list = new List<SimChain>();
         foreach (SimChain c in _order)
         {
@@ -2317,7 +2657,24 @@ sealed class SimMesh
             if (m >= 0f) Inner.Excess[s] = MathF.Max(0f, Inner.R[s] + Gap - m) * CoverW(cov0) * Inner.Wb[s];    // 站着时这一点算几成就扣几成：站姿一点不让，被顶到盖满时只少让站姿里算数的那份
             if (Inner.Excess[s] > ExcessMax) ExcessMax = Inner.Excess[s];
         }
-        Inner.Rest = Outer.Rest = null;
+        _restAt = Free == null ? null : (Vector3[])Outer.Rest.Clone();          // 整块抬的那几块要按静止时的点量中心
+        if (_shared != null)
+        {
+            _shEx = new float[_shared.N];
+            for (int s = 0; s < _shared.N; s++)
+            {
+                Place(_shared, s, Vector3.Transform(_shared.Rest[s] - pp, pinv));
+                if (!_shared.Ok[s]) continue;
+                float m = OuterAt(_shared.Fa[s], _shared.Fb[s], out float cov0);
+                if (m >= 0f) _shEx[s] = MathF.Max(0f, _shared.R[s] + Gap - m) * CoverW(cov0) * _shared.Wb[s];
+                if (_shEx[s] > ExcessMax) ExcessMax = _shEx[s];
+            }
+            _shared.Rest = null;
+        }
+        Outer.Rest = null;
+        bool later = false;                 // 后面还有一遍要用这份里层的静止位置就先留着
+        for (SimMesh m = Next; m != null; m = m.Next) later |= m.ShareInner;
+        if (Prev != null || !later) Inner.Rest = null;
     }
 
     /// 一条链按挂点（分叉的按父链静止形状里那根骨）摆出来的静止形状
@@ -2363,56 +2720,194 @@ sealed class SimMesh
         return true;
     }
 
-    /// 显示 = 物理（回原形 / 不做时）
+    /// 家链静止框架里的一点（[家链, x, y, z]，按链长归一；同 Bind）
+    Vector3 RestPoint(float[] p, Vector3[][] rx)
+    {
+        int h = (int)p[0];
+        Vector3 x0 = rx[h][0], d = rx[h][Tip[h]] - x0, q = rx[Ref[h]][0] - x0;
+        float len = d.Length();
+        Vector3 e1 = d / len, e2 = Vector3.Normalize(q - e1 * Vector3.Dot(q, e1));
+        return x0 + (e1 * p[1] + e2 * p[2] + Vector3.Cross(e1, e2) * p[3]) * len;
+    }
+
+    /// 显示 = 物理（回原形时，每一遍都收）
     internal void Off()
     {
+        for (SimMesh m = this; m != null; m = m.Next) m.OffOne();
+    }
+
+    /// 这一遍不做：它管的链显示 = 物理（前一遍摆好的链不动）
+    void OffOne()
+    {
+        _live = _more = _solved = _easeHas = false;
+        if (_ofs2 != null) foreach (Vector3[] o in _ofs2) if (o != null) Array.Clear(o);
         if (Chains == null) return;
         foreach (SimChain c in Chains)
         {
-            if (c == null) continue;
+            if (c == null || Kept(c) || _own != null && c.Rig != null && c.Rig != _own) continue;
             c.Shown = c.PivOn = false;
             c.PivAngle = 0f;
+            if (_slab != null) foreach (Slab g in _slab) g.T = g.V = g.T1 = g.V1 = Vector3.Zero;
             if (c.ShowOff != null) { Array.Clear(c.ShowOff); Array.Clear(c.ShowAcc); }
         }
     }
 
-    /// 一帧（物理算完以后）：显示先 = 物理 → 两层的点按显示的骨蒙好 → 外层摊成表、里层露出来的记成格点要让多少 → 外层按它往外让 → 收回来的平滑
+    /// 这条链前一遍这一帧已经摆好了显示（让过的照让过的样子）
+    bool Kept(SimChain c)
+    {
+        if (Prev == null || !Prev._live) return false;
+        for (SimMesh m = Prev; m != null; m = m.Prev) if (m.Chains != null && Array.IndexOf(m.Chains, c) >= 0) return true;
+        return false;
+    }
+
+    /// 一帧（物理算完以后）：一遍一遍做
     internal void Show(SimRig rig, float dt)
     {
-        if (!_ready || rig.Pelvis == null || !rig.Pelvis.Ok) { Off(); _hasLast = false; return; }
+        for (SimMesh m = this; m != null; m = m.Next) m.ShowOne(rig, dt);
+    }
+
+    /// 一遍：显示先 = 物理 → 两层的点按显示的骨蒙好 → 外层摊成表、里层露出来的记成格点要让多少 → 外层按它往外让 → 收回来的平滑
+    void ShowOne(SimRig rig, float dt)
+    {
+        if (!_ready || rig.Pelvis == null || !rig.Pelvis.Ok) { OffOne(); _hasLast = false; return; }
         bool same = _hasLast && rig.Pelvis.P == _lastPel && rig.Pelvis.R == _lastPelR;
         _lastPel = rig.Pelvis.P; _lastPelR = rig.Pelvis.R; _hasLast = true;
         if (same && AllAsleep()) return;        // 布都睡着、胯一点没动：物理一个数没变，显示照上一帧
-        foreach (SimChain c in _order)
+        float frame = dt;
+        if (_lean)
         {
-            if (!c.Live) { Off(); return; }
+            _since += dt;
+            bool skip = _solved && (_acc2 != null ? Prev._reused : _since < Every);     // 同一层再让一次的那遍跟着前一遍走：它没重新量，这遍也不用
+            _reused = false;
+            if (skip && Reuse(rig.Pelvis.R, frame)) return;
+            dt = EaseOut > 0f ? frame : _since;     // 慢收的每帧都平滑一步（没重新量的帧也走），只算这一帧的时间
+            _since = !_solved && Prev != null && _acc2 == null ? Every * 0.5f : 0f;     // 外套那遍和第一遍错开一帧
+        }
+        _gate = GateHi > GateLo ? Smooth(GateLo, GateHi, rig.MaxThighLift()) : 1f;
+        if (_gate <= 0f && !_more && Prev != null && Prev._live) { _live = true; _solved = false; return; }     // 大腿没抬起来：这一遍不做，显示照前一遍
+        bool prev = Prev != null && Prev._live;
+        for (int j = 0; j < _order.Length; j++)
+        {
+            SimChain c = _order[j];
+            if (!c.Live) { OffOne(); return; }
+            if (prev && _inPrev[j] || c.Rig != null && c.Rig != _own) continue;
+            if (c.ShowPhys) { c.Shown = c.PivOn = false; continue; }
             Array.Clear(c.ShowAcc);
             Pose(c, c.ShowAcc, false);
         }
+        _live = _solved = true;
+        if (_acc2 != null) foreach (Vector3[] a in _acc2) if (a != null) Array.Clear(a);
         _pp = rig.Pelvis.P; _prot = rig.Pelvis.R; _pinv = Quaternion.Inverse(_prot);
-        for (int k = 0; k < Chains.Length; k++) Local(k);
-        for (int s = 0; s < Inner.N; s++) Place(Inner, s, Skin(Inner, s));
-        for (int s = 0; s < Outer.N; s++) Place(Outer, s, Skin(Outer, s));
+        if (Bend) BendNow(_pp, _pinv, Shift(BendBy));
+        if (LayUp) LayNow(rig);
+        for (int k = 0; k < Chains.Length; k++) if (_needLm[k]) Local(k);
+        if (_slab != null) SlabFirst();
+        PlaceAll(Inner);
+        PlaceAll(Outer);
         FillOuter();
         PivotPre();
-        if (Deficit() && Shove()) Apply();
+        if ((Deficit() | Caps()) && Shove())
+        {
+            Apply();
+            for (int r = 1; r < Reps && _acc2 != null && Again(); r++) { }
+        }
         if (_pvK != null) _pvGate = Smooth(PivLiftLo, PivLiftHi, rig.MaxThighLift());
         Ease(dt);
+    }
+
+    /// 这一帧不重新量：会被让的链按上次让开的总量摆在这一帧的物理上；有链没活着 = false（照常走一遍，由那边收）
+    /// ⚠️ 一遍里「头一次让的」和「再让一次的」混着时（莉丝贝特的空袖 / 披肩），头一次让的也得摆：漏了的话 170 帧以上每隔一帧停在上一帧的朝向，袖子来回跳两厘米
+    bool Reuse(Quaternion pel, float dt)
+    {
+        foreach (SimChain c in _order) if (!c.Live) return false;
+        if (_acc2 != null && !Prev._live) return false;
+        if (EaseOut > 0f)
+        {
+            TurnWith(pel, true);
+            _prot = pel;
+            Ease(dt);
+            return _live = _reused = true;
+        }
+        for (int j = 0; j < _show.Length; j++)
+            if (_acc2?[_showK[j]] == null && !PoseSlab(_showK[j])) Pose(_show[j], _show[j].ShowTot, true);      // 再让一次的不用摆：前一遍摆的就是两遍加起来的
+        return _live = _reused = true;
+    }
+
+    /// 慢收（EaseOut）：留着的让开量跟着胯一起转（不然一转身还朝着原来那边）；want = 上次量出来「要让的」也转（这一帧没重新量，接着往它走）
+    void TurnWith(Quaternion pel, bool want)
+    {
+        if (EaseOut <= 0f) return;
+        if (_easeHas && pel != _easeR)
+        {
+            Quaternion t = Quaternion.Normalize(pel * Quaternion.Inverse(_easeR));
+            for (int j = 0; j < _show.Length; j++)
+            {
+                int k = _showK[j];
+                Spin(_ofs2?[k] ?? _show[j].ShowOff, t);
+                if (want) Spin(_acc2?[k] ?? _show[j].ShowAcc, t);
+            }
+        }
+        _easeR = pel;
+        _easeHas = true;
+    }
+
+    static void Spin(Vector3[] v, Quaternion t)
+    {
+        for (int i = 0; i < v.Length; i++) if (v[i] != Vector3.Zero) v[i] = Vector3.Transform(v[i], t);
+    }
+
+    bool _reused;                       // 这一帧没重新量
+
+    /// 按已经要让的量把外层重摆一次，再量还露着多少、不够再让；够了 = false
+    bool Again()
+    {
+        foreach (int k in _showK)
+        {
+            if (_acc2[k] == null) continue;
+            Vector3[] sum = _sum2[k], own = Chains[k].ShowTot, acc = _acc2[k];
+            for (int i = 1; i < sum.Length; i++) sum[i] = own[i] + acc[i];
+            Vector3[] keep = Chains[k].ShowTot;
+            Pose(Chains[k], sum, false);
+            Chains[k].ShowTot = keep;
+            if (_needLm[k]) Local(k);
+        }
+        PlaceAll(Outer);
+        FillOuter();
+        if (!Deficit() || !Shove()) return false;
+        Apply();
+        return true;
     }
 
     /// 这一帧要让的记进每条链让的总量（按它摆显示在 Ease 里一起做）
     void Apply()
     {
+        if (_tieL != null) Tied();
         for (int k = 0; k < Chains.Length; k++)
         {
-            Vector3[] acc = Chains[k].ShowAcc, push = _push[k];
+            Vector3[] acc = _acc2?[k] ?? Chains[k].ShowAcc, push = _push[k];
             for (int i = 1; i < acc.Length; i++) acc[i] += push[i];
+        }
+    }
+
+    /// 两条要连着的链：让开以后比站好时离得远的，各往中间拉一半
+    void Tied()
+    {
+        SimChain a = Chains[Tie[0]], b = Chains[Tie[1]];
+        Vector3[] xa = a.ShowPhys ? a.X : a.ShowX, xb = b.ShowPhys ? b.X : b.ShowX, pa = _push[Tie[0]], pb = _push[Tie[1]];
+        for (int i = 1; i < _tieL.Length; i++)
+        {
+            Vector3 d = xb[i] + pb[i] - xa[i] - pa[i];
+            float m = d.Length();
+            if (m <= _tieL[i] || m < 1e-6f) continue;
+            d *= 0.5f * (1f - _tieL[i] / m);
+            pa[i] += d; pb[i] -= d;
         }
     }
 
     /// 这些链都睡着了
     bool AllAsleep()
     {
+        if (_shared != null && !_first.AllAsleep()) return false;
         foreach (SimChain c in _order) if (!c.Asleep) return false;
         return true;
     }
@@ -2421,20 +2916,55 @@ sealed class SimMesh
     void Ease(float dt)
     {
         float k = MathF.Min(1f, dt / ShowEase);
-        foreach (SimChain c in _show)
+        bool slow = EaseOut > 0f;
+        float kIn = slow ? 1f - MathF.Exp(-dt / MathF.Max(1e-3f, EaseIn)) : 1f, kOut = slow ? 1f - MathF.Exp(-dt / EaseOut) : k;
+        TurnWith(_prot, false);
+        for (int j = 0; j < _show.Length; j++)
+        {
+            SimChain c = _show[j];
+            Vector3[] acc = _acc2?[_showK[j]] ?? c.ShowAcc, off = _ofs2?[_showK[j]] ?? c.ShowOff;
+            float most = 0f;
             for (int i = 1; i < c.N; i++)
             {
-                Vector3 o = c.ShowAcc[i], prev = c.ShowOff[i];
-                c.ShowOff[i] = o.LengthSquared() >= prev.LengthSquared() ? o : prev + (o - prev) * k;
+                Vector3 o = acc[i], prev = off[i];
+                off[i] = o.LengthSquared() >= prev.LengthSquared() ? (slow ? prev + (o - prev) * kIn : o) : prev + (o - prev) * kOut;
+                most = MathF.Max(most, off[i].LengthSquared());
             }
+            _still[j] = _lean && most < 1e-10f && (_slabOf == null || _slabOf[_showK[j]] < 0 && _folOf[_showK[j]] < 0) && _ofs2?[_showK[j]] == null && c.PivAxisLocal == Vector3.Zero && c.Parent == null;     // 不到 0.01 毫米：开头按物理摆的那份就是它
+        }
         if (_pvK != null) PivotEase(dt);
-        foreach (SimChain c in _show) Pose(c, c.ShowOff, true);
+        if (_ofs2 != null) More();
+        if (_slab != null) foreach (Slab g in _slab) EaseSlab(g, kIn, kOut);
+        for (int j = 0; j < _show.Length; j++)
+        {
+            if (PoseSlab(_showK[j])) continue;
+            if (!_still[j]) Pose(_show[j], _sum2?[_showK[j]] ?? _show[j].ShowOff, true, Shift(_showK[j], false));
+            else _show[j].ShowTot = _show[j].ShowOff;
+        }
+    }
+
+    /// 前一遍让过、这一遍又让的链：两遍的量加起来；这一遍都收完了就记下（下一帧门关着可以整个跳过）
+    void More()
+    {
+        _more = false;
+        foreach (int k in _showK)
+        {
+            if (_ofs2[k] == null) continue;
+            Vector3[] off = _ofs2[k], sum = _sum2[k], own = Chains[k].ShowTot;
+            for (int i = 1; i < off.Length; i++)
+            {
+                if (off[i].LengthSquared() < 1e-10f) off[i] = Vector3.Zero;     // 不到 0.01 毫米 = 收完了
+                else _more = true;
+                sum[i] = own[i] + off[i];
+            }
+        }
     }
 
     /// 一条链的显示：链根 / 起点朝向（顶层 = 物理的，pivot 时挂点转开了链根跟着挪；分叉的跟父链显示出来的那根骨）→ 按物理的骨朝向接原长摆好 → 加上自己往外让的量 → 重算骨朝向（也重新接原长 = 游戏里画出来的）
-    static void Pose(SimChain c, Vector3[] off, bool pivot)
+    static void Pose(SimChain c, Vector3[] off, bool pivot, Vector3 shift = default)
     {
         SimChain q = c.Parent;
+        c.ShowTot = off;
         bool moved = q != null && q.Shown;
         Vector3 root = moved ? q.ShowX[c.ParentAt] + Vector3.Transform(c.RootOff, q.ShowR[c.ParentAt]) : c.X[0];
         Quaternion drive = moved ? Quaternion.Normalize(q.ShowR[c.ParentAt] * c.RootRot) : c.Drive;
@@ -2449,6 +2979,7 @@ sealed class SimMesh
         x[0] = root;
         for (int i = 1; i < c.N; i++) x[i] = x[i - 1] + Vector3.Transform(c.Off[i], c.Rot[i - 1]);
         Array.Copy(x, c.ShowB, c.N);
+        if (shift != Vector3.Zero) { x[0] += shift; if (c.N == 2) x[1] += shift; moved = true; }          // 只挪链根，下面几节还奔原来的地方去（再接原长）；只有一节的整条平移
         for (int i = 1; i < c.N; i++)
         {
             x[i] += off[i];
@@ -2482,16 +3013,59 @@ sealed class SimMesh
     void Local(int k)
     {
         SimChain c = Chains[k];
+        bool phys = _far[k] == null ? c.ShowPhys : !c.Shown;
+        Vector3[] x = phys ? c.X : c.ShowX;
+        Quaternion[] rot = phys ? c.Rot : c.ShowR;
+        Vector3 pp = _pp - Shift(k);
         for (int i = 0; i < c.N; i++)
         {
-            _lp[k][i] = Vector3.Transform(c.ShowX[i] - _pp, _pinv);
-            _lr[k][i] = _pinv * c.ShowR[i];
+            _lp[k][i] = Vector3.Transform(x[i] - pp, _pinv);
+            _lr[k][i] = _pinv * rot[i];
             _lm[k][i] = Affine(_lr[k][i], _lp[k][i]);
         }
         if (c.Anchor == null || !c.Anchor.Ok) return;
-        _ap[k] = Vector3.Transform(c.Anchor.P - _pp, _pinv);
+        _ap[k] = Vector3.Transform(c.Anchor.P - pp, _pinv);
         _ar[k] = _pinv * c.Anchor.R;
         _am[k] = Affine(_ar[k], _ap[k]);
+    }
+
+    /// 一层的点全部蒙好、记进表的坐标
+    void PlaceAll(Layer L)
+    {
+        if (L.Direct) for (int s = 0; s < L.N; s++) Place(L, s, SkinDirect(L, s));
+        else for (int s = 0; s < L.N; s++) Place(L, s, Skin(L, s));
+    }
+
+    /// 点稀的层：按骨的位置 / 朝向直接蒙皮（先减去胯再按权重加，离世界原点再远也不丢精度），最后换到骨盆局部
+    Vector3 SkinDirect(Layer L, int s)
+    {
+        Vector3 v = Vector3.Zero;
+        for (int e = s * 4; e < s * 4 + 4 && L.BC[e] >= 0; e++)
+        {
+            SimChain c = Chains[L.BC[e]];
+            int n = L.BN[e];
+            Vector3 p = n < 0 ? c.Anchor.P : c.ShowPhys ? c.X[n] : c.ShowX[n];
+            Quaternion r = n < 0 ? c.Anchor.R : c.ShowPhys ? c.Rot[n] : c.ShowR[n];
+            v += (p - _pp + Vector3.Transform(L.BL[e], r)) * L.BW[e];
+        }
+        return Vector3.Transform(v, _pinv);
+    }
+
+    /// 三层配置：哪些层点稀、哪些链还要先换成矩阵（两层的 B 全照原来）
+    void PickDirect()
+    {
+        _needLm = new bool[Chains.Length];
+        foreach (Layer L in new[] { Inner, Outer })
+        {
+            var on = new bool[Chains.Length];
+            int uses = 0, nodes = 0;
+            for (int e = 0; e < L.BC.Length; e++) if (L.BC[e] >= 0) { uses++; on[L.BC[e]] = true; }
+            for (int k = 0; k < on.Length; k++) if (on[k]) nodes += Chains[k].N;
+            bool far = false;
+            for (int k = 0; k < on.Length; k++) far |= on[k] && _far[k] != null;
+            L.Direct = _lean && uses < nodes * 2 && !far;
+            for (int k = 0; k < on.Length; k++) _needLm[k] |= !_lean || (on[k] && !L.Direct);
+        }
     }
 
     /// 先转 r 再挪 p 的矩阵
@@ -2517,13 +3091,66 @@ sealed class SimMesh
     /// 一个点记成骨盆局部：水平离竖轴（向量 / 距离）、表里的位置（方位格 ∈ [0, _na)、高格 ∈ [0, _nh]）；不在表管的高度里 = Ok false
     void Place(Layer L, int s, Vector3 q)
     {
+        if (Bend) { PlaceBend(L, s, q); return; }
         float y = Vector3.Dot(q, _up);
         Vector3 hz = q - _up * y;
-        float r = hz.Length(), fb = (y - BandLo) / CellH;
+        float r = hz.Length(), fb = ((Sphere ? Atan2Deg(y - Center, r) : y) - BandLo) / CellH;
         L.Ok[s] = fb >= 0f && fb <= _nh && r >= 1e-4f;
         if (!L.Ok[s]) return;
         float fa = (Atan2Deg(Vector3.Dot(hz, _az), Vector3.Dot(hz, _ax)) + 180f) / CellAz;
+        if (Sphere) { hz += _up * (y - Center); r = hz.Length(); }      // 往四面推：方向、远近都从那一点量
         L.Hz[s] = hz; L.R[s] = r; L.Fa[s] = fa >= _na ? fa - _na : fa; L.Fb[s] = fb;
+        L.Wb[s] = MathF.Min(1f, MathF.Min(fb, _nh - fb) / EdgeFade);
+    }
+
+    /// 胸口中心这一帧在哪（骨盆局部）：胸口那根骨 + 沿胸口的「上」BendUp 米
+    void BendNow(Vector3 pp, Quaternion pinv, Vector3 shift)
+    {
+        _bc = Vector3.Transform(_chest.P + Vector3.Transform(_chestUp, _chest.R) * BendUp + shift - pp, pinv);
+        float y = Vector3.Dot(_bc, _up);
+        _bh = _bc - _up * y;
+        _by = MathF.Max(y, 0.05f);
+    }
+
+    /// bendBy 的 Place：胸口中心以下按过它的竖轴水平往外量，以上从它往四面量（高 = 仰角 × BendR 米，两截在它那一层接上）。
+    /// ⚠️ 肩膀顶上是斜的：按竖轴水平量的话，头发低一点就要被推出去十几厘米、翘成钩子；从胸口中心看过去肩膀 / 披肩 / 头发都只有一层
+    void PlaceBend(Layer L, int s, Vector3 q)
+    {
+        if (L.P != null) L.P[s] = q;
+        Vector3 p = q - _bc;
+        if (_laid) { PlaceLaid(L, s, p); return; }
+        float y = Vector3.Dot(p, _up);
+        Vector3 hz = p - _up * y;
+        if (y < 0f && BendHip) hz += _bh * Math.Clamp(-y / _by, 0f, 1f);       // 胸口往下轴慢慢斜到胯，胯以下竖直
+        float r = hz.Length(), fa = (Atan2Deg(Vector3.Dot(hz, _az), Vector3.Dot(hz, _ax)) + 180f) / CellAz;
+        if (y > 0f) { y = Atan2Deg(y, r) * M.Rad * BendR; hz = p; r = p.Length(); }
+        float fb = (y - BandLo) / CellH;
+        L.Ok[s] = fb >= 0f && fb <= _nh && r >= 1e-4f;
+        if (!L.Ok[s]) return;
+        L.Hz[s] = hz; L.R[s] = r; L.Fa[s] = fa >= _na ? fa - _na : fa; L.Fb[s] = fb;
+        L.Wb[s] = MathF.Min(1f, MathF.Min(fb, _nh - fb) / EdgeFade);
+    }
+
+    /// 长发铺在背上几成过半 = 这一帧往上量：上 = 地面的法线，沿身体 = 胯的「上」贴着地面那一份
+    void LayNow(SimRig rig)
+    {
+        float back = 0f;
+        foreach (SimChain c in _show) back = MathF.Max(back, c.Back);
+        _laid = back > 0.5f && rig.GroundOn;
+        if (!_laid) return;
+        _ln = Vector3.Normalize(Vector3.Transform(rig.GroundN, _pinv));
+        _ly = M.Dir(_up - _ln * Vector3.Dot(_up, _ln), Vector3.Zero);
+        _lx = Vector3.Cross(_ly, _ln);
+        if (_ly == Vector3.Zero) _laid = false;
+    }
+
+    /// 往上量的 Place：表的两边 = 左右、沿身体，「离轴多远」= 有多高
+    void PlaceLaid(Layer L, int s, Vector3 p)
+    {
+        float r = Vector3.Dot(p, _ln) + LayBase, fa = Vector3.Dot(p, _lx) / LayCell + 0.5f * _na, fb = (Vector3.Dot(p, _ly) - BandLo) / CellH;
+        L.Ok[s] = fb >= 0f && fb <= _nh && fa >= 0f && fa < _na && r > 1e-3f;
+        if (!L.Ok[s]) return;
+        L.Hz[s] = _ln * r; L.R[s] = r; L.Fa[s] = fa; L.Fb[s] = fb;
         L.Wb[s] = MathF.Min(1f, MathF.Min(fb, _nh - fb) / EdgeFade);
     }
 
@@ -2595,23 +3222,292 @@ sealed class SimMesh
     bool Deficit()
     {
         Array.Clear(_dn);
+        if (_dnNear != null) Array.Clear(_dnNear);
+        bool any = DeficitOf(Inner, Inner.Excess, _laid ? null : _nearPt);
+        if (_shared != null && _first._live) any |= DeficitOf(_shared, _shEx, null);
+        return any;
+    }
+
+    bool DeficitOf(Layer L, float[] excess, bool[] near)
+    {
         bool any = false;
-        for (int s = 0; s < Inner.N; s++)
+        for (int s = 0; s < L.N; s++)
         {
-            if (!Inner.Ok[s]) continue;
-            float m = OuterAt(Inner.Fa[s], Inner.Fb[s], out float cov);
-            float f = CoverW(cov) * Inner.Wb[s];
+            if (!L.Ok[s]) continue;
+            float m = OuterAt(L.Fa[s], L.Fb[s], out float cov);
+            float f = CoverW(cov) * L.Wb[s];
             if (m < 0f || f <= 0f) continue;
-            float need = (Inner.R[s] + Gap - m) * f - Inner.Excess[s] - NeedEps;
+            float need = (_laid ? (L.R[s] + Gap + LayMore - m) * f : (L.R[s] + Gap - m) * f - excess[s]) - NeedEps;
+            bool by = near != null && near[s];
+            if (by) need -= NearSlack;
             if (need <= 0f) continue;
-            Splat(Inner.Fa[s], Inner.Fb[s], need);
+            Splat(by ? _dnNear : _dn, L.Fa[s], L.Fb[s], need);
             any = true;
         }
         return any;
     }
 
+    /// 胶囊顶布：外层每个点沿「轴心 → 它」这条线要离胶囊的轴 ColR 那么远，差多少就要让多少（最多 CapMost）
+    bool Caps()
+    {
+        if (_cols == null) return false;
+        Array.Clear(_capNeed);
+        bool any = false;
+        foreach (SimCol col in _cols)
+        {
+            if (col == null || !col.Live || col.Box) continue;
+            Vector3 a = Vector3.Transform(col.ANow - _pp, _pinv), ab = Vector3.Transform(col.AbNow, _pinv);
+            for (int s = 0; s < Outer.N; s++)
+            {
+                if (!Outer.Ok[s] || _slabPt != null && _slabPt[s]) continue;
+                float r = ColR[s];
+                Vector3 u = Outer.Hz[s] / Outer.R[s], o = Outer.P[s] - Outer.Hz[s] - a;
+                float t = SimRig.ExitAlong(o, u, ab, r), k = Vector3.Dot(o + u * t, ab);
+                if (t <= 0f || k < 0f || k > col.DenNow) t = MathF.Max(SimRig.ExitAlong(o, u, Vector3.Zero, r), SimRig.ExitAlong(o - ab, u, Vector3.Zero, r));
+                float need = MathF.Min(t - Outer.R[s] - NeedEps, CapMost);
+                if (need <= _capNeed[s]) continue;
+                _capNeed[s] = need;
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    // ───────────────────────── 整块抬起来 ─────────────────────────
+
+    const int SlabIters = 5;            // 找平移 + 转动来回几遍
+    const float SlabIdle = 0.1f;       // 没陷着的点往原来的地方拉的分量（别为了抬前沿把别处翘飞）
+    const float SlabStay = 0.05f;       // 总的平移 / 转动往 0 拉的分量（占点数的几成）
+    const float SlabArm = 0.08f;        // 转一弧度算挪这么多米
+    const float SlabNear = 15f, SlabFar = 40f;          // 胳膊离静止方向多少度以内按静止时那么近、多少度以外按胶囊全粗
+    const float SlabMax = 0.14f, SlabTurn = 1.2f;       // 最多挪几米、转几弧度
+
+    /// 换装那一刻：每块有哪些外层点（挂在这块上过半的）
+    void Slabs()
+    {
+        _slab = null; _slabOf = null; _slabPt = null;
+        if (Free == null || _cols == null) return;
+        var list = new List<Slab>();
+        _slabOf = new int[Chains.Length];
+        Array.Fill(_slabOf, -1);
+        _slabPt = new bool[Outer.N];
+        foreach (int[] ks in Free)
+        {
+            if (ks == null || ks.Length == 0 || Array.Exists(ks, k => k < 0 || k >= Chains.Length || Chains[k].N != 2 || Chains[k].Parent != null || _far[k] != null)) continue;
+            var on = new List<int>(); var w = new List<float>();
+            for (int s = 0; s < Outer.N; s++)
+            {
+                float m = 0f;
+                for (int e = s * 4; e < s * 4 + 4 && Outer.BC[e] >= 0; e++) if (Outer.BN[e] >= 0 && Array.IndexOf(ks, Outer.BC[e]) >= 0) m += Outer.BW[e];
+                if (m < 0.5f) continue;
+                _slabPt[s] = true;
+                on.Add(s); w.Add(m);
+            }
+            foreach (int k in ks) { _slabOf[k] = list.Count; Chains[k].RootFree = true; Chains[k].ShowPhys = false; }
+            SimBone at = Chains[ks[0]].Anchor;
+            Vector3 mid = Vector3.Zero;
+            foreach (int s in on) mid += _restAt[s];
+            list.Add(new Slab { K = ks, S = on.ToArray(), W = w.ToArray(), Of = Chains[ks[0]], Rest = _colDir == null ? null : Array.ConvertAll(_colDir, v => Vector3.Transform(v, Quaternion.Inverse(at.R))), C = on.Count == 0 ? Vector3.Zero : Vector3.Transform(mid / on.Count - at.P, Quaternion.Inverse(at.R)) });
+        }
+        if (list.Count == 0) { _slabOf = null; _slabPt = null; return; }
+        _slab = list.ToArray();
+        _folOf = new int[Chains.Length];
+        Array.Fill(_folOf, -1);
+        for (int i = 0; Follow != null && i < Follow.Length; i++)
+        {
+            float[] f = Follow[i];
+            int k = f is { Length: 3 } ? (int)f[0] : -1;
+            if (k < 0 || k >= Chains.Length || (int)f[1] < 0 || (int)f[1] >= _slab.Length || Chains[k].Parent != null || _far[k] != null || _slabOf[k] >= 0 || Array.IndexOf(_show, Chains[k]) < 0) continue;
+            _folOf[k] = i;
+            Chains[k].RootFree = true;
+        }
+    }
+
+    /// 每次重新量时最先做：每块要怎么抬 → 链根跟着它的那些链先按要抬的摆好，后面再量它们自己还陷不陷在胳膊里
+    void SlabFirst()
+    {
+        foreach (Slab g in _slab)
+        {
+            g.T1 = g.V1 = Vector3.Zero;
+            foreach (int s in g.S) Place(Outer, s, Outer.Direct ? SkinDirect(Outer, s) : Skin(Outer, s));
+            FitSlab(g);
+        }
+        for (int k = 0; k < Chains.Length; k++)
+        {
+            Vector3 d = Shift(k, true);
+            if (d == Vector3.Zero) continue;
+            Pose(Chains[k], Chains[k].ShowTot, false, d);
+            if (_needLm[k]) Local(k);
+        }
+    }
+
+    /// 第 k 条链的链根跟着它那块挪多少（世界）：want = 这一帧量出来要的，否则 = 平滑后画出来的；不跟 = 0
+    Vector3 Shift(int k, bool want)
+    {
+        if (_slab == null || _folOf[k] < 0) return Vector3.Zero;
+        float[] f = Follow[_folOf[k]];
+        Slab g = _slab[(int)f[1]];
+        Vector3 t = want ? g.T1 : g.T, v = want ? g.V1 : g.V;
+        if (t == Vector3.Zero && v == Vector3.Zero) return Vector3.Zero;
+        Vector3 arm = Vector3.Transform(Chains[k].X[0] - g.A.P, Quaternion.Inverse(g.A.R)) - g.C;
+        float a = v.Length();
+        Vector3 to = a < 1e-6f ? arm : Vector3.Transform(arm, Quaternion.CreateFromAxisAngle(v / a, a));
+        return Vector3.Transform((t + to - arm) * f[2], g.A.R);
+    }
+
+    /// 离这根胶囊的轴有 r 那么远还差多少：p 沿 u 走到出口（0 = 已经够远）
+    float CapExit(SimCol col, Vector3 p, Vector3 u, float r)
+    {
+        {
+            Vector3 a = Vector3.Transform(col.ANow - _pp, _pinv), ab = Vector3.Transform(col.AbNow, _pinv), o = p - a;
+            float t0 = Math.Clamp(Vector3.Dot(o, ab) / MathF.Max(1e-8f, col.DenNow), 0f, 1f);
+            if ((o - ab * t0).LengthSquared() >= r * r) return 0f;       // 这一点就不在里面
+            float t = SimRig.ExitAlong(o, u, ab, r), k = Vector3.Dot(o + u * t, ab);
+            if (t <= 0f || k < 0f || k > col.DenNow) t = MathF.Max(SimRig.ExitAlong(o, u, Vector3.Zero, r), SimRig.ExitAlong(o - ab, u, Vector3.Zero, r));
+            return MathF.Max(0f, t);
+        }
+    }
+
+    /// 这一块该让哪根胶囊顶（离它中心最近的那根 = 同侧的胳膊）、朝哪顶（胯局部）；胳膊没活着 = null
+    /// full = 胳膊离开静止方向几成（0 = 就在静止那样，每点按静止时离得多近；1 = 抬开了，都按胶囊全粗）
+    SimCol SlabArmOf(Slab g, Vector3 c, out Vector3 u, out float full)
+    {
+        SimCol best = null;
+        float near = float.MaxValue;
+        int at = -1;
+        for (int i = 0; i < _cols.Length; i++)
+        {
+            SimCol col = _cols[i];
+            if (col == null || !col.Live || col.Box) continue;
+            float d = (Vector3.Transform(col.ANow - _pp, _pinv) - c).LengthSquared();
+            if (d < near) { near = d; best = col; at = i; }
+        }
+        u = Vector3.Zero;
+        full = 1f;
+        if (best == null) return null;
+        Vector3 out0 = M.Dir(g.C - _chestUp * BendUp, _chestUp), e = M.Dir(Vector3.Transform(best.AbNow, Quaternion.Inverse(g.A.R)), Vector3.Zero);
+        u = Vector3.Transform(M.Dir(out0 - e * Vector3.Dot(out0, e), out0), Quaternion.Normalize(_pinv * g.A.R));
+        if (g.Rest != null) full = Smooth(SlabNear, SlabFar, M.Angle(e, g.Rest[at]));
+        return best;
+    }
+
+    /// 一块：找一个平移 + 转动，把陷在胶囊里的点都抬到外面，别的点尽量不动（每遍：各点还差多少 → 6 个数的最小二乘 → 挪过去再量）
+    void FitSlab(Slab g)
+    {
+        int n = g.S.Length;
+        if (n < 3) return;
+        Vector3 c = Vector3.Transform(g.A.P + Vector3.Transform(g.C, g.A.R) - _pp, _pinv);
+        SimCol by = SlabArmOf(g, c, out Vector3 u, out float away);
+        if (by == null) return;
+        float thick = by.Radius + Gap;
+        Vector3 t = Vector3.Zero;
+        Quaternion q = Quaternion.Identity;
+        Span<double> A = stackalloc double[42];
+        for (int it = 0; it < SlabIters; it++)
+        {
+            A.Clear();
+            bool more = false;
+            for (int j = 0; j < n; j++)
+            {
+                int s = g.S[j];
+                Vector3 arm = Vector3.Transform(Outer.P[s] - c, q), full = c + t + arm, p = Vector3.Lerp(Outer.P[s], full, g.W[j]);
+                float need = CapExit(by, p, u, ColR[s] + (thick - ColR[s]) * away), w = need > 0f ? 1f : SlabIdle;
+                more |= need > 0.001f;
+                AddRow(A, arm, need > 0f ? u * (need / g.W[j]) : Outer.P[s] - full, w);
+            }
+            if (!more) break;
+            double keep = SlabStay * n, turn = keep * SlabArm * SlabArm, now = 2f * MathF.Atan2(MathF.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z), q.W);
+            Vector3 v0 = now < 1e-6 ? Vector3.Zero : Vector3.Normalize(new Vector3(q.X, q.Y, q.Z)) * (float)now;
+            for (int i = 0; i < 6; i++) A[i * 7 + i] += i < 3 ? keep : turn;
+            A[6] -= keep * t.X; A[13] -= keep * t.Y; A[20] -= keep * t.Z;
+            A[27] -= turn * v0.X; A[34] -= turn * v0.Y; A[41] -= turn * v0.Z;
+            if (!Solve6(A, out Vector3 dt, out Vector3 dv)) break;
+            t += dt;
+            float a = dv.Length();
+            if (a > 1e-6f) q = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(dv / a, a) * q);
+        }
+        float tl = t.Length(), half = MathF.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z), ang = 2f * MathF.Atan2(half, MathF.Abs(q.W));
+        if (tl > SlabMax) t *= SlabMax / tl;
+        Quaternion back = Quaternion.Inverse(g.A.R) * _prot;
+        g.T1 = Vector3.Transform(t, back);
+        g.V1 = half < 1e-7f ? Vector3.Zero : Vector3.Transform(new Vector3(q.X, q.Y, q.Z) * ((q.W < 0f ? -1f : 1f) * MathF.Min(ang, SlabTurn) / half), back);
+    }
+
+    /// 最小二乘的一行：这一点（离中心 arm）想挪 d，分量 w（挪动 = 平移 + 转动 × arm）
+    static void AddRow(Span<double> A, Vector3 a, Vector3 d, float w)
+    {
+        // J = [I | −[a]×]：挪动 = t + v × a
+        Span<double> J = stackalloc double[18];
+        J[0] = 1; J[7] = 1; J[14] = 1;
+        J[4] = a.Z; J[5] = -a.Y; J[9] = -a.Z; J[11] = a.X; J[15] = a.Y; J[16] = -a.X;
+        Span<double> b = stackalloc double[3] { d.X, d.Y, d.Z };
+        for (int r = 0; r < 3; r++)
+            for (int i = 0; i < 6; i++)
+            {
+                double x = J[r * 6 + i] * w;
+                if (x == 0) continue;
+                for (int j = 0; j < 6; j++) A[i * 7 + j] += x * J[r * 6 + j];
+                A[i * 7 + 6] += x * b[r];
+            }
+    }
+
+    /// 解 6 个数（对称正定，带主元的消元）；解不出来 = false
+    static bool Solve6(Span<double> A, out Vector3 t, out Vector3 v)
+    {
+        t = v = Vector3.Zero;
+        for (int i = 0; i < 6; i++)
+        {
+            int p = i;
+            for (int r = i + 1; r < 6; r++) if (Math.Abs(A[r * 7 + i]) > Math.Abs(A[p * 7 + i])) p = r;
+            if (Math.Abs(A[p * 7 + i]) < 1e-12) return false;
+            if (p != i) for (int k = i; k < 7; k++) (A[i * 7 + k], A[p * 7 + k]) = (A[p * 7 + k], A[i * 7 + k]);
+            for (int r = 0; r < 6; r++)
+            {
+                if (r == i) continue;
+                double f = A[r * 7 + i] / A[i * 7 + i];
+                if (f != 0) for (int k = i; k < 7; k++) A[r * 7 + k] -= f * A[i * 7 + k];
+            }
+        }
+        t = new Vector3((float)(A[6] / A[0]), (float)(A[13] / A[8]), (float)(A[20] / A[16]));
+        v = new Vector3((float)(A[27] / A[24]), (float)(A[34] / A[32]), (float)(A[41] / A[40]));
+        return true;
+    }
+
+    /// 一块的平滑：要的比现在多 = 让出去（kIn），少 = 收回来（kOut）；量存在胸口局部，人转身 / 弯腰跟着走
+    static void EaseSlab(Slab g, float kIn, float kOut)
+    {
+        bool grow = g.T1.LengthSquared() + g.V1.LengthSquared() * SlabArm * SlabArm >= g.T.LengthSquared() + g.V.LengthSquared() * SlabArm * SlabArm;
+        float k = grow ? kIn : kOut;
+        g.T += (g.T1 - g.T) * k;
+        g.V += (g.V1 - g.V) * k;
+        if (g.T.LengthSquared() + g.V.LengthSquared() * SlabArm * SlabArm < 1e-9f) g.T = g.V = Vector3.Zero;
+    }
+
+    /// 第 k 条链在能挪的块里：显示 = 物理那份再整块挪 / 转；不在 = false
+    bool PoseSlab(int k)
+    {
+        if (_slabOf == null || _slabOf[k] < 0) return false;
+        Slab g = _slab[_slabOf[k]];
+        SimChain c = Chains[k];
+        Array.Clear(c.ShowOff);
+        Pose(c, c.ShowOff, true);
+        if (g.T == Vector3.Zero && g.V == Vector3.Zero) return true;
+        float a = g.V.Length();
+        Quaternion q = a < 1e-6f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Transform(g.V / a, g.A.R), a);
+        Vector3 mid = g.A.P + Vector3.Transform(g.C, g.A.R), to = mid + Vector3.Transform(g.T, g.A.R);
+        for (int i = 0; i < c.N; i++)
+        {
+            c.ShowX[i] = to + Vector3.Transform(c.ShowX[i] - mid, q);
+            c.ShowR[i] = Quaternion.Normalize(q * c.ShowR[i]);
+        }
+        c.Shown = true;
+        return true;
+    }
+
+    const float CapMost = 0.12f;        // 胶囊最多把一个点顶出去多少（米）
+
     /// 一个点要让的量记到格点上：离它 1 格以内（方位 / 高都算）满、再往外到 Spread 格减到 0（点跨过格子边界时格点上的量连续变，不整格换）
-    void Splat(float fa, float fb, float need)
+    void Splat(float[] dn, float fa, float fb, float need)
     {
         int bLo = Math.Max(0, (int)MathF.Floor(fb - Spread) + 1), bHi = Math.Min(_nh, (int)MathF.Ceiling(fb + Spread) - 1);
         int aLo = (int)MathF.Floor(fa - Spread) + 1, n = Math.Min(8, (int)MathF.Ceiling(fa + Spread) - aLo);
@@ -2630,7 +3526,7 @@ sealed class SimMesh
             for (int j = 0; j < n; j++)
             {
                 float v = MathF.Min(vb, wa[j]);
-                if (v > _dn[row + ia[j]]) _dn[row + ia[j]] = v;
+                if (v > dn[row + ia[j]]) dn[row + ia[j]] = v;
             }
         }
     }
@@ -2647,16 +3543,23 @@ sealed class SimMesh
             if (!Outer.Ok[s]) continue;
             Corners(Outer.Fa[s], Outer.Fb[s], idx, w);
             float need = (w[0] * _dn[idx[0]] + w[1] * _dn[idx[1]] + w[2] * _dn[idx[2]] + w[3] * _dn[idx[3]]) * Outer.Wb[s] - NeedEps;
-            if (need <= 0f) continue;
+            if (_cols != null && _capNeed[s] > need) need = _capNeed[s];
+            float close = _dnNear == null ? 0f : (w[0] * _dnNear[idx[0]] + w[1] * _dnNear[idx[1]] + w[2] * _dnNear[idx[2]] + w[3] * _dnNear[idx[3]]) * Outer.Wb[s] - NeedEps;
+            if (need <= 0f && close <= 0f) continue;
+            if (_gate < 1f) { need *= _gate; close *= _gate; }
+            float lain = Chains[Outer.Home[s]].Back;          // 趴着、铺在背上的长发不按「身体中线往外」让：袖子摊在身体两边半米远，会把它从背上掀起来
+            if (lain > 0f && !_laid) { need *= 1f - lain; close *= 1f - lain; }
             Vector3 u = Vector3.Transform(Outer.Hz[s] / Outer.R[s], _prot);       // 这个点往外的方向（单位长）
             if (_pvK != null && _pvK[s] >= 0) PivotPoint(s, need, u);
-            if (_shGain[s] <= 0f) continue;
+            if (_shGain[s] <= 0f || _slabPt != null && _slabPt[s]) continue;
             float mag = need * _shGain[s];
             for (int j = s * ShMax, end = j + _shCnt[s]; j < end; j++)
             {
                 float m = mag * _shA[j];
+                if (close > 0f) m = MathF.Max(m, close * _shGain[s] * _shRaw[j]);
                 if (m <= 1e-7f) continue;
                 int k = _shK[j], n = _shN[j];
+                if (_slabOf != null && _slabOf[k] >= 0) continue;
                 _push[k][n] += u * (m * m * m);       // 方向按各份量的平方加权（两份差不多大、轮流当最大时方向不一帧翻过去）
                 if (m > _pmax[k][n]) _pmax[k][n] = m;
                 _contrib.Add((k, n, u, m));
@@ -2688,6 +3591,7 @@ sealed class SimMesh
     {
         _shK = new int[Outer.N * ShMax]; _shN = new int[Outer.N * ShMax]; _shA = new float[Outer.N * ShMax];
         _shCnt = new int[Outer.N]; _shGain = new float[Outer.N];
+        _shRaw = Near == null ? null : new float[Outer.N * ShMax];
         for (int s = 0; s < Outer.N; s++)
         {
             _share.Clear();
@@ -2713,7 +3617,9 @@ sealed class SimMesh
                 sum += _share[j].A * _share[j].A;
             }
             _shCnt[s] = cnt;
-            _shGain[s] = sum < 1e-6f ? 0f : MathF.Min(1f / sum, MaxGain);      // 0 = 几乎全挂在链根 / 挂点上，让不动
+            for (int j = 0; _shRaw != null && j < cnt; j++) _shRaw[s * ShMax + j] = _share[j].A * (NearBy != null && _share[j].K < NearBy.Length ? NearBy[_share[j].K] : 1f);
+            _shGain[s] = sum < 1e-6f ? 0f : MathF.Min(1f / sum, Gain);      // 0 = 几乎全挂在链根 / 挂点上，让不动
+            for (int j = 0; RootSoft > 0f && j < cnt; j++) _shA[s * ShMax + j] *= Smooth(0f, RootSoft, (rx[_share[j].K][_share[j].N] - rx[_share[j].K][0]).Length());     // 放大几倍先按没收的算，收了就是真的少让
         }
     }
 

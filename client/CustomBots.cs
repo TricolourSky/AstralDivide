@@ -19,7 +19,7 @@ namespace AstralDivide.Client;
 /// ⚠️ 原生按档案的兵种选大脑（StandartBotBrain.Activate）、建 BOSS 专属逻辑（BotBoss.Activate），列表外的编号一律给 Scav 那套 → 这两下临时换成底子的编号、完了换回来；
 /// 建兵那一步不借（不要 Zryachiy 绑在灯塔岛上的敌人表 / 急救）。
 /// 敌我：SORA ↔ 邪教徒、Abyss ↔ 黑色军团友军，BTR / 圣诞老人中立，其余互为敌人（两个新兵种之间也是）；对玩家照服务端的 toPlayer（你先打她那一组，这一局就按原生翻脸）。
-/// 原生数据只管单方面（它打 PMC、PMC 不打它），所以两个方向都判：照 VisitAPI 的 EscortGuard 给每条规则的 EvaluateHostility 挂前缀（第一条给出结果的说了算，所以不管顺序），
+/// 原生数据只管单方面（它打 PMC、PMC 不打它），所以两个方向都判：同 VisitAPI 的 EscortGuard，前缀只挂游戏的第一条规则（对象死没死）—— 第一条给出结果的说了算，后面二十多条就不再问；
 /// 排在最后、前面判过就不改（VisitAPI 的同伴 / 剧情 NPC 先判）；死了的对象照原生。
 static class CustomBots
 {
@@ -42,7 +42,7 @@ static class CustomBots
     /// 不算敌人的（BTR、圣诞老人）：她们和这两个之间一律中立
     static readonly WildSpawnType[] Bystanders = { WildSpawnType.shooterBTR, WildSpawnType.gifter };
 
-    static bool typesDone, convertersDone, mappingDone;
+    static bool typesDone, convertersDone, mappingDone, orderChecked;
     static ProfileSettings swapped;
     static WildSpawnType swappedRole;
     /// 这一局被玩家打过的组（之后按原生判，不再中立）
@@ -106,23 +106,47 @@ static class CustomBots
         return string.Join(", ", Kinds.Select(k => $"{k.Id} ({k.Name}) is a boss like {k.Base}"));
     }
 
-    /// 存档 / 请求的转换表：原生只认名字，加一行「"191518" ⇄ 191518」（纯数据，别补转换器本身：它的机器码和别的枚举共用）
-    static string Converters()
+    /// 存档 / 请求的转换表：原生只认名字，加一行「"191518" ⇄ 191518」（纯数据，别补转换器本身：它的机器码和别的枚举共用）。
+    /// ⚠️ 这里不许提 EnumConverter / JsonConverter / EftJsonConverters，也别用 Il2CppReferenceArray 取它们（取的时候会自己去找类型）：有的模组自带桌面版 Newtonsoft.Json.dll，
+    /// 和游戏那份同名、先加载就占了名字，一碰到这些类型就 TypeLoadException，兵种登记不上、SORA 建不出来（玩家的立交桥）。所以按名字向 IL2CPP 要、只拿指针，最后只用到两张字典
+    static unsafe string Converters()
     {
+        var holder = IL2CPP.GetIl2CppClass("Assembly-CSharp.dll", "EFT", "EftJsonConverters");
+        if (holder != IntPtr.Zero) IL2CPP.il2cpp_runtime_class_init(holder);
+        var list = FieldValue(holder, "Converters", IntPtr.Zero);
+        if (list == IntPtr.Zero) throw new InvalidOperationException("EFT.EftJsonConverters.Converters is not there");
+        var items = (IntPtr*)(list + 4 * IntPtr.Size);   // 数组开头占四格，后面一格一个转换器
         var n = 0;
-        foreach (var c in EftJsonConverters.Converters)
+        for (var i = 0; i < (int)IL2CPP.il2cpp_array_length(list); i++)
         {
-            var ec = c?.TryCast<EFT.EnumConverter<WildSpawnType>>();
-            if (ec == null) continue;
-            n++;
+            var c = items[i];
+            var type = c == IntPtr.Zero ? "" : new Il2CppSystem.Object(c).GetIl2CppType().FullName;
+            if (!type.StartsWith("EFT.EnumConverter`1", StringComparison.Ordinal) || !type.Contains("EFT.WildSpawnType")) continue;
+            var klass = IL2CPP.il2cpp_object_get_class(c);
+            IntPtr table = FieldValue(klass, "_table", c), back = FieldValue(klass, "_backwardsTable", c);
+            if (table == IntPtr.Zero || back == IntPtr.Zero) throw new InvalidOperationException(type + " has no tables");
+            var read = new Il2CppSystem.Collections.Generic.Dictionary<string, WildSpawnType>(table);
+            var write = new Il2CppSystem.Collections.Generic.Dictionary<WildSpawnType, string>(back);
             foreach (var k in Kinds)
             {
-                ec._table[k.Id.ToString()] = k.Role;
-                ec._backwardsTable[k.Role] = k.Id.ToString();
+                read[k.Id.ToString()] = k.Role;
+                write[k.Role] = k.Id.ToString();
             }
+            n++;
         }
         if (n == 0) throw new InvalidOperationException("no EnumConverter<WildSpawnType> among EftJsonConverters.Converters");
         return $"{n} converter(s) now read and write {string.Join(" / ", Kinds.Select(k => k.Id))}";
+    }
+
+    /// 按名字读一个引用类型的字段（静态字段的 obj 给 0），读法同接口层自己的；类或字段不在 = 0
+    static unsafe IntPtr FieldValue(IntPtr klass, string field, IntPtr obj)
+    {
+        var f = IL2CPP.GetIl2CppField(klass, field);
+        if (f == IntPtr.Zero) return IntPtr.Zero;
+        if (obj != IntPtr.Zero) return *(IntPtr*)(obj + (int)IL2CPP.il2cpp_field_get_offset(f));
+        IntPtr value;
+        IL2CPP.il2cpp_field_static_get_value(f, &value);
+        return value;
     }
 
     /// 原生「借谁的设置文件」表 + 排除的难度（Zryachiy 只有 normal、Wedge 没有 hard / impossible，要别的档原生会降成能用的那档）
@@ -213,51 +237,43 @@ static class CustomBots
         One(harmony, AccessTools.Method(typeof(StandartBotBrain), nameof(StandartBotBrain.Activate)), nameof(BrainPrefix), nameof(BrainPostfix));
         One(harmony, AccessTools.Method(typeof(BotBoss), nameof(BotBoss.Activate)), nameof(BossPrefix), nameof(BossPostfix));
         One(harmony, AccessTools.Method(typeof(BotSettingsController), nameof(BotSettingsController.SetSettings)), null, nameof(RaidStart));
-        var players = Rules(harmony, typeof(IHostilityRulePlayer), typeof(PlayerHostilityData), nameof(PlayerRulePrefix));
-        var bots = Rules(harmony, typeof(IHostilityRuleBot), typeof(BotHostilityData), nameof(BotRulePrefix));
-        Plugin.L.LogInfo($"AstralDivide: custom bots: {players} player and {bots} AI hostility rule(s) patched.");
-        if (players == 0 || bots == 0) Plugin.L.LogError("AstralDivide: custom bots: hostility rules not patched; SORA / Abyss fall back to their base types' hostility.");
+        var players = One(harmony, FirstRule(typeof(PlayerHostilityData)), nameof(PlayerRulePrefix), null, Priority.Low);     // 排在最后：VisitAPI 的同伴 / 剧情 NPC 先判
+        var bots = One(harmony, FirstRule(typeof(BotHostilityData)), nameof(BotRulePrefix), null, Priority.Low);
+        if (players && bots) Plugin.L.LogInfo("AstralDivide: custom bots: the game's first hostility rule is hooked (players and AI).");
+        else Plugin.L.LogError("AstralDivide: custom bots: hostility rules not patched; SORA / Abyss fall back to their base types' hostility.");
     }
 
-    static void One(Harmony harmony, MethodInfo m, string prefix, string postfix)
+    static bool One(Harmony harmony, MethodInfo m, string prefix, string postfix, int priority = Priority.Normal)
     {
         try
         {
             if (m == null) throw new MissingMethodException("method not found");
-            harmony.Patch(m, prefix: prefix == null ? null : new HarmonyMethod(typeof(CustomBots), prefix),
+            harmony.Patch(m, prefix: prefix == null ? null : new HarmonyMethod(typeof(CustomBots), prefix) { priority = priority },
                 postfix: postfix == null ? null : new HarmonyMethod(typeof(CustomBots), postfix));
+            return true;
         }
-        catch (Exception e) { Plugin.L.LogError($"AstralDivide: custom bots: could not patch {m?.DeclaringType?.Name}.{m?.Name}: {e.GetBaseException().Message}"); }
+        catch (Exception e)
+        {
+            Plugin.L.LogError($"AstralDivide: custom bots: could not patch {m?.DeclaringType?.Name}.{m?.Name}: {e.GetBaseException().Message}");
+            return false;
+        }
     }
 
-    /// 每条敌我规则挂同一个前缀，排在最后（VisitAPI 的同伴 / 剧情 NPC 先判）
-    static int Rules(Harmony harmony, Type rule, Type target, string prefixName)
-    {
-        var prefix = new HarmonyMethod(typeof(CustomBots), prefixName) { priority = Priority.Low };
-        var n = 0;
-        foreach (var m in RuleMethods(rule, target))
-        {
-            try { harmony.Patch(m, prefix: prefix); n++; }
-            catch (Exception e) { Plugin.L.LogWarning($"AstralDivide: custom bots: could not patch hostility rule {m.DeclaringType?.Name}: {e.GetBaseException().Message}"); }
-        }
-        return n;
-    }
+    /// 游戏两张敌我规则表的第一条（对象死没死）判这类对象的方法。
+    /// ⚠️ 别给每条规则都挂：游戏每帧把所有组 × 所有人重判一遍，28 个人时一帧要绕进来七八千次、2 毫秒多
+    static MethodInfo FirstRule(Type target) => AccessTools.Method(typeof(CheckDeadTargetHostilityRule),
+        nameof(CheckDeadTargetHostilityRule.EvaluateHostility), new[] { typeof(BotGroupInnerHostilityData), target });
 
-    /// 实现这套规则接口的类判这类对象的方法（同 VisitAPI EscortGuard.RuleMethods：子类没重写就挂到声明它的那个类上，每个只挂一次）
-    static IEnumerable<MethodInfo> RuleMethods(Type rule, Type target)
+    /// 它真的还是第一条吗：游戏更新以后换了顺序，前面那条会抢着判，日志里报出来（开一次游戏看一次）
+    static void CheckOrder(BotGroupHostility group)
     {
-        var args = new[] { typeof(BotGroupInnerHostilityData), target };
-        var seen = new HashSet<Type>();
-        Type[] types;
-        try { types = rule.Assembly.GetTypes(); }
-        catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }
-        foreach (var t in types)
-        {
-            if (t == null || t.IsInterface || t.IsAbstract || t.Name == "Il2CppProxy" || !rule.IsAssignableFrom(t)) continue;
-            var m = t.GetMethod("EvaluateHostility", BindingFlags.Instance | BindingFlags.Public, null, args, null);
-            if (m == null || m.IsAbstract || m.DeclaringType == null || !seen.Add(m.DeclaringType)) continue;
-            yield return m.DeclaringType == t ? m : AccessTools.DeclaredMethod(m.DeclaringType, m.Name, args) ?? m;
-        }
+        var rules = group?._botHostilityService;
+        if (orderChecked || rules == null) return;
+        orderChecked = true;
+        string Name(object rule) => Type(((Il2CppObjectBase)rule).Cast<Il2CppSystem.Object>());
+        string player = Name(rules.hostilityRulePlayer[0]), bot = Name(rules.hostilityRuleBot[0]);
+        if (player != nameof(CheckDeadTargetHostilityRule) || bot != nameof(CheckDeadTargetHostilityRule))
+            Plugin.L.LogError($"AstralDivide: custom bots: the game's first hostility rule changed (players: {player}, AI: {bot}); it may decide about SORA / Abyss before we do.");
     }
 
     // ───────────────────────── 每局开打 ─────────────────────────
@@ -332,6 +348,7 @@ static class CustomBots
             Plugin.L.LogInfo($"AstralDivide: custom bot {owner.Profile.Info.Nickname} ({k?.Id}) up: brain {owner.Brain?.BaseBrain?.ShortName()}, "
                 + $"boss logic {Type(__instance.BossLogic)}, toward the player {k?.ToPlayer}.");
             Watch(owner.GetPlayer);
+            CheckOrder(owner.BotsGroup?.BotGroupHostility);
         }
         catch (Exception e) { Warn("boss", "could not finish setting up a custom bot: " + e.GetBaseException().Message); }
     }

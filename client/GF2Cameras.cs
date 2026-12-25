@@ -32,6 +32,8 @@ static class GF2Cameras
 
     /// 这一帧的战局主视角 / 瞄具相机（没有就是 0）。按指针比：同一台相机在游戏那边只有一个对象
     static IntPtr main, optic;
+    /// 藏身处的主视角 / 瞄具相机：不算战局相机，另外记着（枪要照拿在手里的亮度画）
+    static IntPtr homeMain, homeOptic;
     static readonly Dictionary<IntPtr, MaskRec> masks = new();
     static CommandBuffer maskCb;
     static Light maskLight;             // 现在挂着命令缓冲的那盏太阳
@@ -54,31 +56,40 @@ static class GF2Cameras
     /// 每帧一次：记下这一帧的战局相机是哪两台（藏身处里一台都不认 → 照展示灯光画）
     public static void NewFrame()
     {
-        main = optic = IntPtr.Zero;
+        main = optic = homeMain = homeOptic = IntPtr.Zero;
         InWorld = Singleton<GameWorld>.Instantiated;
-        if (!InWorld || !CameraManager.Exist || InHideout()) return;
+        if (!InWorld || !CameraManager.Exist) return;
         var manager = CameraManager.Instance;
-        main = PointerOf(manager.Camera);
+        var view = PointerOf(manager.Camera);
         var scope = manager.OpticCameraManager;
-        if (scope != null) optic = PointerOf(scope.Camera);
+        var glass = scope == null ? IntPtr.Zero : PointerOf(scope.Camera);
+        if (InHideout()) (homeMain, homeOptic) = (view, glass);
+        else (main, optic) = (view, glass);
     }
 
     /// 这台相机画的是战局（主视角或瞄具）
-    public static bool IsRaid(Camera cam)
+    public static bool IsRaid(Camera cam) => IsOne(cam, main, optic);
+
+    /// 这台相机画的是藏身处（主视角或瞄具）
+    public static bool IsHome(Camera cam) => IsOne(cam, homeMain, homeOptic);
+
+    static bool IsOne(Camera cam, IntPtr view, IntPtr glass)
     {
         var p = cam.Pointer;
-        return (main != IntPtr.Zero && p == main) || (optic != IntPtr.Zero && p == optic);
+        return (view != IntPtr.Zero && p == view) || (glass != IntPtr.Zero && p == glass);
     }
 
-    /// 现在加载着的世界是不是藏身处：换了 GameWorld 当场重认，另外 1 秒认一次
+    /// 现在加载着的世界是不是藏身处：换了 GameWorld 当场重认，另外 1 秒认一次。
+    /// ⚠️ 按地点名字认：装了 FIKA，藏身处的世界是 ClientLocalGameWorld（不是 HideoutGameWorld），只看类型会当成战局
     static bool InHideout()
     {
         var world = Singleton<GameWorld>.Instance;
         var p = world == null ? IntPtr.Zero : world.Pointer;
         if (p == worldPtr && Time.unscaledTime < nextWorldCheck) return hideout;
         worldPtr = p;
-        nextWorldCheck = Time.unscaledTime + 1f;
-        hideout = world != null && world.TryCast<HideoutGameWorld>() != null;
+        var place = world == null ? null : world.LocationId;
+        nextWorldCheck = string.IsNullOrEmpty(place) ? 0f : Time.unscaledTime + 1f;     // 名字还没写上：下一帧接着认
+        hideout = world != null && ((place ?? "").IndexOf("hideout", StringComparison.OrdinalIgnoreCase) >= 0 || world.TryCast<HideoutGameWorld>() != null);
         return hideout;
     }
 

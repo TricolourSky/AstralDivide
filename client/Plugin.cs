@@ -33,10 +33,29 @@ public sealed class Plugin : BasePlugin
         LegFix.Init(Path.Combine(dir, "legfix"));
         GF2Pack.Init(dir);
         GF2Render.Apply(harmony);
+        GF2Gun.Apply(harmony);
         L.LogInfo("AstralDivide: GF2 faces: " + GF2FaceFile.Load(Path.Combine(dir, "face"), out var unreadable) + ".");
         if (unreadable != null) L.LogWarning("AstralDivide: GF2 face file(s) unreadable, those heads blink the old way without the GF2 menu face: " + unreadable + ".");
         BlinkPatch.Apply(harmony);
         CustomBots.Apply(harmony);
+        Voices.Register();
+    }
+}
+
+/// 少前 2 语音包：游戏读声音时按名字查一张表（InGameBundles._phrasesPaths）找包，表里没有就不出声 → 开局把我们的加进去，不用打补丁。
+/// 名字 = 外观表里那条声音的 Name / Prefab（服务端 db\CustomVoices\voices.json），包 = bundles.json 里的 key，加一个角色三处都要写。
+static class Voices
+{
+    static readonly string[] Models =
+    {
+        "alva", "asteria", "basti", "cecilia", "clukay", "jiangyu", "koleda", "lenna", "lisbeth",
+        "macqiato", "mityl", "nikketa", "ots14", "sop", "tololo", "vector", "welrod",
+    };
+
+    public static void Register()
+    {
+        foreach (var m in Models) EFT.InGameBundles._phrasesPaths["AD_" + m] = $"voices/{m}_voice.bundle";
+        Plugin.L.LogInfo($"AstralDivide: {Models.Length} voice(s) registered.");
     }
 }
 

@@ -16,6 +16,7 @@ namespace AstralDivide.Client;
 /// 少前 2 渲染（照 4.1.6 的 GF2Render 在 1.3 上重写）：衣服包里的着色器（GF2/Uber 等）自己只画主体那一遍，其余由插件每帧喂数据、在相机上挂命令缓冲补画：
 /// 头骨矩阵、头发影子 → 脸重画 → 透过刘海看眼睛三遍特殊 Pass、补写 G-buffer、光照前先写深度；按相机设灯（战局：太阳 + 塔科夫的环境光；菜单：展示灯光）、切半透明件的队列。
 /// 场上一个少前 2 的渲染器都不剩时全部摘掉、什么都不做。材质的 _GF2Special：1 = 头发，2 = 脸。
+/// 少前 2 的枪和配件（GF2Gun 登记）也走这里补画：没有头骨、没有特殊 Pass，着色器是它自己那支。
 static class GF2Render
 {
     // 固定值，要调就改这里
@@ -28,6 +29,9 @@ static class GF2Render
     /// 云影 cookie 取哪个通道（同 Unity 内置取 a）、UV 偏多少（同内置平行光 cookie：太阳在图中心 = 0.5）
     internal static Vector4 CookieChannel = GF2Probe.V4(0f, 0f, 0f, 1f);
     internal static float CookieOffset = 0.5f;
+    /// 菜单 / 藏身处里枪的影棚灯：拿在手里、背在身上时压到几成（SORA 定 0.5，和人的明暗合得上）；单独展示的枪是 1。见 GF2Gun.cginc
+    const float GunInHand = 0.5f;
+    const string BodyBone = "Base HumanPelvis";
     const int MenuTransQueue = 3500;        // 菜单相机画半透明件用的队列
     const int MaxHeadTries = 10;            // 头骨连着这么多次（1 秒一次）找不到就不找了
     const string HeadBone = "Base HumanHead";
@@ -64,6 +68,9 @@ static class GF2Render
         public static readonly int SunCookieV = Shader.PropertyToID("_GF2SunCookieV");
         public static readonly int SunCookieCh = Shader.PropertyToID("_GF2SunCookieCh");
         public static readonly int SunCookieOn = Shader.PropertyToID("_GF2SunCookieOn");
+        public static readonly int GunDim = Shader.PropertyToID("_GF2GunDim");           // 枪的影棚灯压到几成（GunInHand）
+        public static readonly int GunMip = Shader.PropertyToID("_GF2GunMip");           // 枪的贴图往清楚那边补几级（MipFix）
+        public static readonly int GunNoLine = Shader.PropertyToID("_GF2GunNoLine");     // 枪不画描边：主视角里（SORA 定），菜单照画
 
         static Id() { }
     }
@@ -82,16 +89,18 @@ static class GF2Render
         public int Sub, Kind, HairShadow, FaceShadow, HairTransE;
     }
 
-    /// 一个用少前 2 shader 的渲染器
+    /// 一个用少前 2 shader 的渲染器。Skin = 衣服的蒙皮渲染器（同一个），枪和配件是 null
     sealed class Entry
     {
-        public SkinnedMeshRenderer Renderer;
+        public Renderer Renderer;
+        public SkinnedMeshRenderer Skin;
         public GameObject Go;
         public Transform Head;
         public List<Special> Specials;
         public List<Draw> GBuffer, DepthPre, DepthOnly;
-        public float NextHeadSearch;
+        public float NextHeadSearch, NextHeld;
         public int HeadTries;
+        public bool Held;       // 枪在人身上（Held 函数，0.25 秒看一次）
     }
 
     /// 一台相机上挂的命令缓冲：不透明物体画完之后的 / G-buffer 写完时的（延迟渲染的相机才有）
@@ -126,6 +135,7 @@ static class GF2Render
     static int transState = -1;             // 半透明材质现在是哪一套：1 战局 / 0 菜单 / -1 要重设
     static int frame = -1;                  // 本帧帧号
     static bool hooked, announced, sunOn, eftAmbient;
+    static bool gunHeld;                    // 这台相机里有没有拿在手里 / 背在身上的枪（CollectDrawn 算）
 
     // ───────────────────────── 启动 / 换装登记 ─────────────────────────
 
@@ -172,24 +182,31 @@ static class GF2Render
                 GF2Pack.Swap(m);
                 if (seen.Add(m.Pointer)) found.Add(m);
             }
-            if (any) AddEntry(r, mats);
+            if (any) AddEntry(r, r, mats);
         }
         if (entries.Count > 0) Hook();
         return found;
     }
 
-    /// 着色器小包刚读完：已经登记的渲染器的材质也换成包里的，按新着色器重新登记（Pass 号以新着色器为准）
+    /// 登记枪 / 配件的一个渲染器（GF2Gun 从对象池那边交过来；同一个再登记就替换）
+    internal static void RegisterGun(Renderer r, Material m)
+    {
+        AddEntry(r, null, new[] { m });
+        Hook();
+    }
+
+    /// 着色器小包刚读完：已经登记的衣服材质也换成包里的，按新着色器重新登记（Pass 号以新着色器为准）
     static void SwapRegistered()
     {
         var renderers = new List<SkinnedMeshRenderer>();
         foreach (var e in entries)
-            if (e.Renderer != null) renderers.Add(e.Renderer);
+            if (e.Skin != null) renderers.Add(e.Skin);
         foreach (var r in renderers)
         {
             var mats = Materials(r);
             foreach (var m in mats)
                 if (IsGF2(m)) GF2Pack.Swap(m);
-            AddEntry(r, mats);
+            AddEntry(r, r, mats);
         }
     }
 
@@ -208,14 +225,15 @@ static class GF2Render
         return shader != null && Shaders.Contains(shader.name);
     }
 
-    static void AddEntry(SkinnedMeshRenderer r, Material[] mats)
+    static void AddEntry(Renderer r, SkinnedMeshRenderer skin, Material[] mats)
     {
         entries.RemoveAll(e => e.Renderer == null || e.Renderer.Pointer == r.Pointer);
         entries.Add(new Entry
         {
             Renderer = r,
+            Skin = skin,
             Go = r.gameObject,
-            Head = FindBone(r, HeadBone),
+            Head = skin == null ? null : FindBone(skin, HeadBone),
             Specials = CollectSpecials(mats),
             GBuffer = CollectPasses(mats, GBufferPasses, false, false),
             DepthPre = CollectPasses(mats, DepthPrePasses, true, false),
@@ -397,6 +415,10 @@ static class GF2Render
             Shader.SetGlobalFloat(Id.MenuOn, raid ? 0f : 1f);
             Shader.SetGlobalFloat(Id.PreWhite, 0f);
             CollectDrawn(cam);
+            var home = GF2Cameras.IsHome(cam);
+            Shader.SetGlobalFloat(Id.GunDim, gunHeld || home ? GunInHand : 1f);
+            Shader.SetGlobalFloat(Id.GunMip, raid || home ? MipFix(cam) : 0f);
+            Shader.SetGlobalFloat(Id.GunNoLine, raid || home ? 1f : 0f);
             var deferred = cam.actualRenderingPath == RenderingPath.DeferredShading;
             GF2Light.Record(cam, raid && deferred && drawn.Count > 0, drawWhite);
             if (drawn.Count == 0 && !cams.ContainsKey(cam.Pointer)) return;     // 这台相机不画她，也没挂过东西
@@ -439,11 +461,12 @@ static class GF2Render
     /// 头骨没找到（换装那一刻骨可能还没接上），或者原来那根销毁了：1 秒找一次，连着 10 次找不到就不找了（第一人称那副手的骨架里没有头）
     static void UpdateEntry(Entry e)
     {
+        if (e.Skin == null) return;         // 枪没有头骨
         if (e.Head == null)
         {
             if (e.HeadTries >= MaxHeadTries || Time.unscaledTime < e.NextHeadSearch) return;
             e.NextHeadSearch = Time.unscaledTime + 1f;
-            e.Head = FindHead(e.Renderer);
+            e.Head = FindHead(e.Skin);
             e.HeadTries = e.Head == null ? e.HeadTries + 1 : 0;
             if (e.Head == null) return;
         }
@@ -477,7 +500,7 @@ static class GF2Render
         if (player == null || player.PlayerBody == null) return;
         var body = player.PlayerBody.transform;
         foreach (var e in entries)
-            if (!e.Renderer.updateWhenOffscreen && e.Renderer.transform.IsChildOf(body)) e.Renderer.updateWhenOffscreen = true;
+            if (e.Skin != null && !e.Skin.updateWhenOffscreen && e.Skin.transform.IsChildOf(body)) e.Skin.updateWhenOffscreen = true;
     }
 
     /// 头骨：先在渲染器自己的骨里找；手部这类网格的骨里没有头，就从根骨往上一层层找，找到含头骨的那层为止（同一个角色的骨架，最多 6 层）
@@ -646,19 +669,36 @@ static class GF2Render
     }
 
     /// 这台相机会画的：启用、激活、没被游戏强制不渲染（结局动画藏自己的身体）、不是只投影（第一人称时自己的头就是只投影）、在相机的层里、包围盒在视野里
-    /// （游戏不画的我们也不补画，不然只剩白 / 透明的壳）
+    /// （游戏不画的我们也不补画，不然只剩白 / 透明的壳）。枪还要上一帧真的画出来过：太远时 LODGroup 整把不画，它自己的开关看不出来。
+    /// 顺带认有没有在人身上的枪（刚出现、还没画过的那一帧也算，不然会亮一下）
     static void CollectDrawn(Camera cam)
     {
         drawn.Clear();
+        gunHeld = false;
         var mask = cam.cullingMask;
         Frustum(cam);
         foreach (var e in entries)
         {
             var r = e.Renderer;
-            if (r != null && r.enabled && e.Go.activeInHierarchy && !r.forceRenderingOff && r.shadowCastingMode != ShadowCastingMode.ShadowsOnly
-                && (mask & (1 << e.Go.layer)) != 0 && InView(r.bounds))
-                drawn.Add(e);
+            if (r == null || !r.enabled || !e.Go.activeInHierarchy || r.forceRenderingOff || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly
+                || (mask & (1 << e.Go.layer)) == 0 || !InView(r.bounds)) continue;
+            if (e.Skin == null) gunHeld = gunHeld || Held(e);
+            if (e.Skin != null || r.isVisible) drawn.Add(e);
         }
+    }
+
+    /// 主视角开着 DLSS / FSR 时先画小图再放大（相机比屏幕窄），显卡照小图挑贴图会偏糊：补到照屏幕大小挑（质量档 -0.58 级）；没开就是 0
+    static float MipFix(Camera cam) => Math.Clamp(MathF.Log2(cam.pixelWidth / (float)Math.Max(Screen.width, 1)), -2f, 0f);
+
+    /// 枪是不是在人身上（拿着、背着、插在枪套里）：往上一层层找有没有人的骨盆，最多 40 层，0.25 秒看一次
+    static bool Held(Entry e)
+    {
+        if (Time.unscaledTime < e.NextHeld) return e.Held;
+        e.NextHeld = Time.unscaledTime + 0.25f;
+        e.Held = false;
+        var t = e.Go.transform.parent;
+        for (var i = 0; i < 40 && t != null && !e.Held; i++, t = t.parent) e.Held = t.name == BodyBone;
+        return e.Held;
     }
 
     /// 这台相机视锥的 6 个面：「投影 × 视图」矩阵第 4 行加 / 减前三行（和 Unity 剔除用的同一个矩阵；1.3.5 上 cullingMatrix 被裁了）

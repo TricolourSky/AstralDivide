@@ -19,7 +19,7 @@ using Path = System.IO.Path;
 namespace AstralDivide;
 
 /// 剧情商人 ？？？ 和 Abyss（剧情在 VisitAPI 的 AstralDivide 内容包里；VisitAPI 不登记商人，由本模组登记）。
-/// `db\traders\<商人id>\` 一位一个文件夹：base.json（_id = 文件夹名）+ avatar.png + locales.json（各语言的名字）。不卖东西：空货架、空任务货架、空邮件文案。
+/// `db\traders\<商人id>\` 一位一个文件夹：base.json（_id = 文件夹名）+ avatar.png + locales.json（各语言的名字）。货架从空的开始（Abyss 的专属武器由 GunShelf 上架，补货时间跟着 SORA，见 GunStock），空任务货架、空邮件文案。
 /// ⚠️ 要在 TraderRegistration 这档：VisitAPI 在 PostLoad 灌对话时要找得到商人，才能把入口对话挂上去。
 [Injectable(typePriority: OnLoadOrder.TraderRegistration)]
 public class StoryTraders(ISptLogger<StoryTraders> log, TradersTable traders, ImageRouter images, LocaleTable locales,

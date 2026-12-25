@@ -19,8 +19,8 @@ using ItemRequirement = SPTarkov.Server.Core.Models.Eft.Common.Tables.ItemRequir
 namespace AstralDivide;
 
 /// 服装 / 头部注入（替掉 4.1.6 用的 WTT-CommonLib，照它 CustomClothingService / CustomHeadService 的写法）：往 customization 表（套装 + 部件 / 头）、
-/// 商人的 suits（SORA 卖）、文案三处塞数据；头另外进「所有档案默认拥有」（customisationStorage，1.3 的换头菜单读它）和建角色可选（character）。
-/// 配置照 4.1.6 原样：db/CustomClothing/clothing.json、db/CustomHeads/heads.json；模型包由 SPT 开服时按模组目录里的 bundles.json 自己加载。
+/// 商人的 suits（SORA 卖）、文案三处塞数据；头和语音另外进「所有档案默认拥有」（customisationStorage，1.3 的换头菜单读它，选声音也在那页）和建角色可选（character）。
+/// 配置照 4.1.6 原样：db/CustomClothing/clothing.json、db/CustomHeads/heads.json，语音是 db/CustomVoices/voices.json；模型包、语音包由 SPT 开服时按模组目录里的 bundles.json 自己加载。
 /// 光有这些数据还穿不上：少前 2 的模型带 MMD 物理骨，要客户端插件补骨头、挂骨（client\BoneGraft.cs）。
 [Injectable]
 public class OutfitLoader(
@@ -32,7 +32,7 @@ public class OutfitLoader(
 {
     const string UpperSuite = "5cd944ca1388ce03a44dc2a4", LowerSuite = "5cd944d01388ce000a659df9";
     const string BodyPart = "5cc0868e14c02e000c6bea68", HandsPart = "5cc086a314c02e000c6bea69";
-    const string FeetPart = "5cc0869814c02e000a4cad94", HeadPart = "5cc085e214c02e000c6bea67";
+    const string FeetPart = "5cc0869814c02e000a4cad94", HeadPart = "5cc085e214c02e000c6bea67", VoicePart = "5fc100cf95572123ae738483";
 
     /// 挂了衣服的商人（AbyssOutfits 照它抄一份给 Abyss）
     internal static MongoId? Seller { get; private set; }
@@ -45,8 +45,10 @@ public class OutfitLoader(
         var root = mod.GetAbsolutePathToModFolder(assembly);
         var outfits = Read<List<OutfitEntry>>(root, "db/CustomClothing/clothing.json") ?? [];
         var heads = Read<Dictionary<string, HeadEntry>>(root, "db/CustomHeads/heads.json") ?? [];
+        var voices = Read<Dictionary<string, VoiceEntry>>(root, "db/CustomVoices/voices.json") ?? [];
         foreach (var o in outfits) AddOutfit(o);
         foreach (var (id, head) in heads) AddHead(id, head);
+        foreach (var (id, voice) in voices) AddVoice(id, voice);
         ApplyText();
     }
 
@@ -185,6 +187,31 @@ public class OutfitLoader(
             templates.CustomisationStorage.Add(new CustomisationStorage { Id = id, Source = "default", Type = "head" });
         }
         Text(id + " Name", h.Locales ?? []);
+        return true;
+    }
+
+    // ───────────────────────── 语音 ─────────────────────────
+
+    /// 和头一样白送：进 customization + 「默认拥有」+ 建角色可选。name 是声音的名字，客户端照它找语音包（client\Plugin.cs 的 Voices），两边要写一样
+    bool AddVoice(string id, VoiceEntry v)
+    {
+        if (!MongoId.IsValidMongoId(id) || string.IsNullOrEmpty(v.Name)) return Skip($"语音 {id}：id 不对或没写 name");
+        if (templates.Customization.ContainsKey(id)) return Skip($"语音 {id}：id 已经被占了");
+        var p = new CustomizationProperties
+        {
+            Name = v.Name, ShortName = v.Name, Description = v.Name, Prefab = v.Name,
+            Side = ["Bear", "Usec"],
+            AvailableAsDefault = true,
+            IsNotRandom = true,
+            ProfileVersions = [],
+            ProfileVersionsIgnoresSide = [],
+            ShopCustomizationUrl = "",
+        };
+        templates.Customization[id] = new CustomizationItem { Id = id, Name = v.Name, Parent = VoicePart, Type = "Item", Properties = p, Prototype = VoicePart };
+        templates.Character.Add(id);
+        templates.CustomisationStorage.Add(new CustomisationStorage { Id = id, Source = "default", Type = "voice" });
+        Text(id + " Name", v.Locales ?? []);
+        Text(id + " ShortName", v.Locales ?? []);
         return true;
     }
 
@@ -332,5 +359,12 @@ public record HeadEntry
     [JsonPropertyName("addHeadToPlayer")] public bool AddHeadToPlayer { get; init; }
     [JsonPropertyName("availableAsDefault")] public bool? AvailableAsDefault { get; init; }
     [JsonPropertyName("side")] public List<string>? Side { get; init; }
+    [JsonPropertyName("locales")] public Dictionary<string, string>? Locales { get; init; }
+}
+
+/// voices.json 的一条（键是语音的 id）
+public record VoiceEntry
+{
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
     [JsonPropertyName("locales")] public Dictionary<string, string>? Locales { get; init; }
 }

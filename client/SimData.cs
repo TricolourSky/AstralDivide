@@ -49,6 +49,29 @@ sealed class SimMeshDef
     public List<SimMeshLayerDef> layers { get; set; }
     public string[] pivot { get; set; }         // 挂点能整片转开的链（链根名，要在 chains 里、顶层链；没写 = 不转）
     public float pivotMax { get; set; }         // 最多转几度
+    public float? center { get; set; }          // 从竖轴上这个高度（骨盆上，米）那一点往四面推（cell / band 的「高」改成仰角，度）；没写 = 从竖轴水平往外推
+    public float[] gate { get; set; }           // 大腿抬到几度开始做这一遍、几度全做；没写 = 一直做
+    public int reps { get; set; }               // 这一遍「量 → 让」最多来回几次（0 / 1 = 一次）
+    public bool shareInner { get; set; }        // 第一遍的里层这一遍也当里层，直接用算好的（cell / band 要和第一遍一样）
+    public int? bendBy { get; set; }            // 从胸口中心量里外：chains 里第几条链的挂点（胸口）往上 bendUp 米；它以下按竖轴水平量、以上往四面量（弯腰时上半身不在胯的竖轴上），band 的高从它算；没写 = 胯上一根直的轴
+    public float bendUp { get; set; }
+    public bool bendHip { get; set; }           // 胸口以下按身体中线量（胸口 → 胯，胯以下竖直）；没写 = 从胸口竖直往下
+    public int[] cols { get; set; }             // 几根胶囊（上臂）也当里层：碰撞体的下标；colR = 每个外层点要离胶囊的轴多远（米；= 胶囊粗细 + 缝，静止时本来就比这近的按静止时那么近）
+    public float[] colR { get; set; }
+    public float[][] colEnds { get; set; }      // 每根胶囊两头静止时在哪：[家链, 框架里的 x, y, z]（写法同采样点），两条一根
+    public int[][] free { get; set; }           // 只有一节骨的链里能整片挪开的（chains 的下标，一组 = 一块）：被胶囊顶着时整块抬起来 + 转，不只绕链根转；没写 = 没有
+    public float[][] follow { get; set; }       // 链根跟着某一块一起挪的链：[chains 的下标, 第几块, 跟几成]（短披肩接在肩头那块上，那块抬起来它也得抬，不然底下那层从它中间冒出来）
+    public float rootSoft { get; set; }         // 外层的链离链根这么多米以内少让（从 0 渐变到全让）：长发贴着头的那一截别被顶出一个包；没写 = 都全让
+    public int[] near { get; set; }             // 里层这几个点（下标）贴着外层的根（兜帽 × 长发）：不按 rootSoft 打折，可是允许陷进去 nearSlack 米再让（头发有厚度，陷进去一截外面看不见）；没写 = 没有
+    public float nearSlack { get; set; }
+    public float[] nearBy { get; set; }         // 每条链（chains 的顺序）让 near 几成；没写 = 都全让
+    public bool layUp { get; set; }             // 外层是趴下时铺在背上的长发（SimParams.lay）：铺着的时候改成往上量、往上让
+    public float easeIn { get; set; }           // 让出去 / 收回来的平滑时间（秒）；easeOut 没写 = 立刻让、0.03 秒收
+    public float easeOut { get; set; }
+    public float maxGain { get; set; }          // 一个点要让的量分给节点时最多放大几倍（没写 = 4）
+    public int[] tie { get; set; }              // [甲, 乙]：这两条链（chains 下标）画出来时同一节不许比站好时离得更远（大衣背后的开衩：两片各自被顶开就露出一条缝）
+    public bool restBody { get; set; }          // 静止形状按衣服自己的静止骨架摆（进图那一刻人已经弯着腰端枪，照那一刻摆会把「本来就露着的」算多）；没写 = 照换装那一刻
+    public SimMeshDef next { get; set; }        // 接着做的下一遍（W：裙子顶衬衫 → 还露着的往上翻 → 裙子 + 让过的衬衫顶外套）；没写 = 只有这一遍
 }
 
 /// 一层采样点：level 0 = 里层、1 = 外层；每点 [家链, 框架里 x, y, z, (链, 节（-1 = 挂点）, 权重) × 最多 4]
@@ -136,6 +159,7 @@ sealed class SimColDef
     public string to { get; set; }
     public float t0 { get; set; }
     public float t1 { get; set; }
+    public bool soft { get; set; }      // 软的：只给裙子模式的链定原形（搭在它外面），不推物理的点（硬推的话人快速转身时像桨板一样把长发扇起来）
 
     internal bool Limb => !string.IsNullOrEmpty(from) && !string.IsNullOrEmpty(to);
     internal bool Box => string.Equals(shape, "box", StringComparison.OrdinalIgnoreCase) && pmxC != null && pmxHalf != null;
@@ -233,7 +257,14 @@ static class SimBuild
             }
             if (piv.Count > 0) { m.Pivot = piv.ToArray(); m.PivotMax = Math.Min(d.pivotMax, 80f); }
         }
-        return m.Inner != null && m.Outer != null ? m : null;
+        if (d.center is float ct) { m.Sphere = true; m.Center = ct; }
+        if (d.gate is { Length: 2 } gt) { m.GateLo = gt[0]; m.GateHi = gt[1]; }
+        m.Reps = Math.Clamp(d.reps, 1, 4);
+        m.ShareInner = d.shareInner; m.BendBy = d.bendBy is int bb && bb >= 0 && bb < n ? bb : -1; m.BendUp = d.bendUp; if (d.tie is { Length: 2 } ti && ti[0] >= 0 && ti[1] >= 0 && ti[0] < n && ti[1] < n && m.Chains[ti[0]].N == m.Chains[ti[1]].N) m.Tie = ti; m.RestBody = d.restBody; if (d.maxGain > 0f) m.Gain = d.maxGain; m.BendHip = d.bendHip; m.LayUp = d.layUp; m.RootSoft = MathF.Max(0f, d.rootSoft); m.Near = d.near; m.NearSlack = d.nearSlack; m.NearBy = d.nearBy; m.ColIdx = d.cols; m.ColR = d.colR; m.ColEnds = d.colEnds; m.Free = d.free; m.Follow = d.follow; m.EaseIn = MathF.Max(0f, d.easeIn); m.EaseOut = MathF.Max(0f, d.easeOut);
+        if (m.Inner == null || m.Outer == null) return null;
+        m.Next = Mesh(d.next, chains);          // 三层：下一遍（配置不对 = null，只做这一遍）
+        if (m.Next != null) m.Next.Prev = m;
+        return m;
     }
 
     static SimMesh.Layer MeshLayer(SimMeshLayerDef l, SimChain[] chains)

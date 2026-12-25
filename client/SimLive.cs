@@ -55,7 +55,10 @@ static class SimLive
         public readonly List<(SimChain C, Transform[] T)> Writes = new();
         public readonly List<PivotT> Pivots = new();    // 挂点能整片转开的链（只改显示）
         public bool Awake = true;
+        public SimMeshDef MeshDef;  // 这一部位的网格互让配置里有别的部位的链（长发要被大衣顶在外面）：换装时在整副骨架里找
+        public bool After;          // 这一帧要排在别的部位后面算（要读它们显示出来的样子）
         public bool Late;           // 新路线：骨由 KeepProp 在渲染前回调里摆，物理要接在它后面算（不在 LateUpdate 里）
+        public KeepProp.Who Who;    // 新路线：穿在谁身上（看不见的人不是每帧算，和摆骨同进同退）
     }
 
     /// 一个能转的挂点：哪条链、挂点骨、转之前 / 写进去的本地朝向、这一帧转过没有
@@ -79,24 +82,25 @@ static class SimLive
         public Vector3[] LocalA, LocalB;    // 躯干胶囊两端 / 盒子中心（A）相对静止副本那根骨的局部坐标
         public NQuaternion[] LocalQ;        // 盒子朝向相对那根骨
         public readonly Dictionary<string, Vector3> TipLocal = new();      // 链根骨名 → 末端虚拟点在最后那根骨里的局部坐标
+        public readonly Dictionary<string, (NVector3 P, NQuaternion R)> Ar = new();    // 链根骨名 → 静止时挂点相对胯的位姿（SimMesh.RestBody）
+        public readonly Dictionary<string, NVector3> Up = new();           // 链根骨名 → 静止时「上」在它里面的方向（SimParams.hang）
+        public readonly Dictionary<string, NQuaternion> Rel = new();       // 开了 hang 的链：「链根骨名|要跟的骨」→ 静止时那根骨相对挂点的朝向（新路线的静止副本就是角色身上这副，换装时已经摆过姿势，到时再量就把那一刻转着头当成正的了）
         public readonly List<(string Bone, string To, float W, Vector3 Home, Vector3 Local)> Drives = new();     // 只跟位置的骨：静止时的局部位置、在 To 里的位置
     }
 
     /// 只跟位置的一根骨（KeepProp 每帧摆完骨后挪）
     internal sealed class BoneDrive
     {
-        public Transform Bone, To;
-        public Vector3 Home, Local;
+        public Bone Self, Parent, To;
+        public NVector3 Home, Local;
         public float W;
 
         /// 从原处往「钉在 To 上时的位置」挪 W 成，朝向不动
         internal void Apply()
         {
-            if (Bone == null || To == null) return;
-            Transform parent = Bone.parent;
-            if (parent == null) return;
-            Vector3 home = parent.TransformPoint(Home);
-            Bone.position = home + (To.TransformPoint(Local) - home) * W;
+            if (!Self.Alive || !Parent.Alive || !To.Alive) return;
+            var home = Parent.Point(Home);
+            Self.SetPos(home + (To.Point(Local) - home) * W);
         }
     }
 
@@ -139,6 +143,7 @@ static class SimLive
             BodyLocals(p);
             TipLocals(p);
             DriveLocals(p);
+            UpLocals(p);
             return p;
         }
         catch (Exception e) { Once.Error($"AstralDivide: preparing physics for {key} failed: {e}", "simprep:" + key); return null; }
@@ -194,6 +199,28 @@ static class SimLive
                 p.TipLocal[d.bones[0]] = last.InverseTransformPoint(U(p.Fit.Apply(V(d.tip))));
     }
 
+    /// 每条链根骨里「上」朝哪（PMX 的上 → 拟合到静止骨架 → 链根骨的局部）、开了 hang 的链要跟的骨静止时的相对朝向；都要在摆姿势之前量
+    static void UpLocals(Pending p)
+    {
+        NVector3 up = NVector3.Transform(NVector3.UnitY, p.Fit.Rot);
+        if (p.Rest.TryGetValue("Base HumanPelvis", out Transform rp) && rp != null)
+        {
+            NQuaternion inv = NQuaternion.Inverse(N(rp.rotation));
+            foreach (SimChainDef d in p.Def.chains)
+                if (d?.bones != null && d.bones.Length > 0 && p.Rest.TryGetValue(d.attach ?? "", out Transform ra) && ra != null)
+                    p.Ar[d.bones[0]] = (NVector3.Transform(N(ra.position) - N(rp.position), inv), NQuaternion.Normalize(inv * N(ra.rotation)));
+        }
+        foreach (SimChainDef d in p.Def.chains)
+            if (d?.bones != null && d.bones.Length > 0 && p.Rest.TryGetValue(d.bones[0], out Transform t) && t != null)
+            {
+                p.Up[d.bones[0]] = NVector3.Normalize(NVector3.Transform(up, NQuaternion.Inverse(N(t.rotation))));
+                if (d.follow == null || d.Own == null || !d.Own.ContainsKey("hang") || !p.Rest.TryGetValue(d.attach ?? "", out Transform ra) || ra == null) continue;
+                foreach (SimFollowDef f in d.follow)
+                    if (f?.bone != null && p.Rest.TryGetValue(f.bone, out Transform rf) && rf != null)
+                        p.Rel[d.bones[0] + "|" + f.bone] = NQuaternion.Normalize(NQuaternion.Inverse(N(ra.rotation)) * N(rf.rotation));
+            }
+    }
+
     /// 只跟位置的骨：静止时它的局部位置、它在 to 里的位置（挂骨前量）；找不到的跳过、报一次
     static void DriveLocals(Pending p)
     {
@@ -215,7 +242,7 @@ static class SimLive
         if (p == null) return list;
         foreach (var d in p.Drives)
             if (Bone(leaf, d.Bone) is Transform b && b.parent != null && Bone(leaf, d.To) is Transform to)
-                list.Add(new BoneDrive { Bone = b, To = to, Home = d.Home, Local = d.Local, W = d.W });
+                list.Add(new BoneDrive { Self = new(b), Parent = new(b.parent), To = new(to), Home = N(d.Home), Local = N(d.Local), W = d.W });
         return list;
     }
 
@@ -236,7 +263,7 @@ static class SimLive
         {
             Remove(skeleton.Pointer, part);
             if (!leaf.TryGetValue("Base HumanPelvis", out Transform pelvis) || pelvis == null) return;
-            var live = new Live { Skeleton = skeleton.Pointer, Part = part, Key = p.Key, Rig = new SimRig(), Origin = Round(N(pelvis.position)), Late = late };
+            var live = new Live { Skeleton = skeleton.Pointer, Part = part, Key = p.Key, Rig = new SimRig(), Origin = Round(N(pelvis.position)), Late = late, Who = late ? KeepProp.WhoOf(skeleton.Pointer) : null };
             var bones = new Dictionary<IntPtr, SimBone>();
             SimBone Read(Transform t) => t == null ? null : bones.TryGetValue(t.Pointer, out SimBone b) ? b : Add(live, bones, t);
             live.Rig.Pelvis = Read(pelvis);
@@ -280,7 +307,7 @@ static class SimLive
         for (int k = 0; k < p.File.colliders.Count; k++)
         {
             SimColDef d = p.File.colliders[k];
-            var col = new SimCol { Radius = (d?.radius ?? 0f) * unit };
+            var col = new SimCol { Radius = (d?.radius ?? 0f) * unit, Soft = d?.soft ?? false };
             if (d != null) col.Mark(d.Limb, d.from, d.bone);       // 裙子模式：腿上的 / 躯干上的
             if (d != null && d.Limb)
             {
@@ -342,6 +369,9 @@ static class SimLive
                 wr[real] = wr[real - 1];
             }
             c.Init(wp, wr, N(refT.position) - live.Origin, N(refT.rotation));      // 站直的「上」按这一刻的姿势（角色页 / 开局都站着；⚠️ 别用衣服静止骨架，它在游戏里是横着放的，实测差 100°）
+            if (p.Up.TryGetValue(d.bones[0], out NVector3 upHang)) c.SetUp(upHang);
+            if (c.Parent == null && p.Ar.TryGetValue(d.bones[0], out var ar)) { c.HasAr = true; c.ArP = ar.P * scaleFix; c.ArR = ar.R; }
+            c.Rig = live.Rig;
             if (pel != null) c.LayerFrame(N(pel.position) - live.Origin, N(pel.rotation));     // 当里层时方向按胯量（挂胸口的白裙）
             SimBuild.CheckHits(c, live.Rig.Cols.Count);
             live.Rig.Chains.Add(c);
@@ -349,24 +379,27 @@ static class SimLive
         }
         SimBuild.MeasureLinks(live.Rig.Chains);     // 横着连：站好时的间距按这一刻（同上面量形状）
         live.Rig.Mesh = SimBuild.Mesh(p.Def.mesh, live.Rig.Chains);     // 衣服互穿（只改显示；没配 / 链不全 = null）
+        if (live.Rig.Mesh == null) live.MeshDef = p.Def.mesh;           // 链不全 = 要别的部位的，Relink 里在整副骨架上找
         PivotAnchors(live, anchors);
         return live.Writes.Count > 0;
     }
 
-    /// 配置里能整片转开的链，只认挂点是衣服自己的骨（不是角色身上的 Base Human 骨，别的东西也挂在那上面）、链根没被「只跟位置」挪着的
+    /// 配置里能整片转开的链（每一遍都看，W 的在第 3 遍），只认挂点是衣服自己的骨（不是角色身上的 Base Human 骨，别的东西也挂在那上面）、链根没被「只跟位置」挪着的
     static void PivotAnchors(Live live, Dictionary<SimChain, Transform> anchors)
     {
-        SimMesh m = live.Rig.Mesh;
-        if (m?.Pivot == null) return;
-        var ok = new List<int>();
-        foreach (int k in m.Pivot)
+        for (SimMesh m = live.Rig.Mesh; m != null; m = m.Next)
         {
-            SimChain c = m.Chains[k];
-            if (!anchors.TryGetValue(c, out Transform t) || t == null || t.name.StartsWith("Base Human") || c.RootBone != null) continue;
-            ok.Add(k);
-            live.Pivots.Add(new PivotT { C = c, T = t });
+            if (m.Pivot == null) continue;
+            var ok = new List<int>();
+            foreach (int k in m.Pivot)
+            {
+                SimChain c = m.Chains[k];
+                if (!anchors.TryGetValue(c, out Transform t) || t == null || t.name.StartsWith("Base Human") || c.RootBone != null) continue;
+                ok.Add(k);
+                live.Pivots.Add(new PivotT { C = c, T = t });
+            }
+            m.Pivot = ok.Count > 0 ? ok.ToArray() : null;
         }
-        m.Pivot = ok.Count > 0 ? ok.ToArray() : null;
     }
 
     /// 裙子跟大腿：要跟的角色骨（每帧读位姿）+ 衣服静止骨架里它相对挂点的朝向；静止骨架或角色身上找不到的那根不跟
@@ -383,7 +416,7 @@ static class SimLive
             if (f == null || !p.Rest.TryGetValue(f.bone ?? "", out Transform rf) || rf == null || Bone(leaf, f.bone) is not Transform t) continue;
             c.Follow[k] = read(t);
             c.FollowW[k] = Math.Clamp(f.w, 0f, 1f);
-            c.FollowRel0[k] = NQuaternion.Normalize(NQuaternion.Inverse(N(ra.rotation)) * N(rf.rotation));
+            c.FollowRel0[k] = p.Rel.TryGetValue(d.bones[0] + "|" + f.bone, out NQuaternion rel) ? rel : NQuaternion.Normalize(NQuaternion.Inverse(N(ra.rotation)) * N(rf.rotation));
         }
     }
 
@@ -413,6 +446,17 @@ static class SimLive
         var pool = new List<SimChain>();
         foreach (Live l in group) pool.AddRange(l.Rig.Chains);
         foreach (Live l in group) SimBuild.ResolveLayers(l.Rig.Chains, pool);
+        foreach (Live l in group) if (l.MeshDef != null) FarMesh(l, pool);
+    }
+
+    /// 长发被大衣顶在外面：互让的链在别的部位（上衣）那份物理里，整副骨架上找齐了才做；上衣换掉 / 拆掉就停
+    static void FarMesh(Live l, List<SimChain> pool)
+    {
+        l.Rig.Mesh?.Off();
+        l.Rig.Mesh = SimBuild.Mesh(l.MeshDef, pool);
+        l.After = l.Rig.Mesh != null;
+        l.Rig.World = l.Origin;
+        l.Rig.Mesh?.Init(l.Rig);
     }
 
     /// 这副骨架的物理全拆（角色销毁）
@@ -442,15 +486,17 @@ static class SimLive
         if (!Enabled || lives.Count == 0) return;
         long start = Stopwatch.GetTimestamp();
         bool measurable = RaidCamera(out Vector3 cam);
+        for (int turn = 0; turn < 2; turn++)        // 要读别的部位显示的（After）放第二轮
         for (int i = lives.Count - 1; i >= 0; i--)
         {
             Live l = lives[i];
-            if (l.Late != late) continue;
-            if (!Alive(l)) { lives.RemoveAt(i); Relink(l.Skeleton); continue; }
+            if (l.Late != late || l.After != (turn == 1)) continue;
+            if (l.Who != null && !l.Who.Now) continue;      // 看不见的人这一帧歇着（骨也没摆）
+            if (!Alive(l)) { lives.RemoveAt(i); Relink(l.Skeleton); i = Math.Min(i, lives.Count); continue; }
             if (!Near(l, measurable, cam)) continue;
             Refresh(l);
             Ground(l);
-            l.Rig.Tick(dt);
+            l.Rig.Tick(l.Who?.Dt ?? dt);
             Write(l);
         }
         double ms = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
@@ -508,6 +554,7 @@ static class SimLive
             l.Origin += d;
             l.Rig.Shift(d);
         }
+        l.Rig.World = l.Origin;
         foreach ((Transform t, SimBone b) in l.Reads)
         {
             b.Ok = t != null;
@@ -564,7 +611,7 @@ static class SimLive
         {
             if (!c.Live) continue;
             bool sh = c.Shown;      // 衣服互穿：这一帧显示的和物理不一样（被里层顶出去 / 父链被顶出去）
-            if (c.Parent != null && ts[0] != null) ts[0].position = U((sh ? c.ShowX[0] : c.X[0]) + l.Origin);
+            if ((c.Parent != null || c.RootFree) && ts[0] != null) ts[0].position = U((sh ? c.ShowX[0] : c.X[0]) + l.Origin);
             for (int i = 0; i < c.N; i++)
             {
                 Transform t = ts[i];
@@ -603,9 +650,10 @@ static class SimLive
     {
         if (root == null || lives.Count == 0) return;
         int steps = Math.Clamp((int)(seconds * 60f), 1, 600), n = 0;
+        for (int turn = 0; turn < 2; turn++)
         foreach (Live l in lives)
         {
-            if (!Alive(l) || !l.Reads[0].T.IsChildOf(root)) continue;
+            if (l.After != (turn == 1) || !Alive(l) || !l.Reads[0].T.IsChildOf(root)) continue;
             Refresh(l);
             l.Rig.GroundOn = false;
             l.Rig.ResetAll();

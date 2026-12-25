@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-AstralDivide 的源代码。这是一个 [SPT](https://sp-mod.com/) 5.0 的模组：两位独立商人，和主线交叉进行的剧情，十七套来自《少女前线 2》的二次元服装。
+AstralDivide 的源代码。这是一个 [SPT](https://sp-mod.com/) 5.0 的模组：两位独立商人，和主线交叉进行的剧情，十八套来自《少女前线 2》的二次元服装，以及配套的专属武器和语音。
 
 ![AstralDivide](res/ShowCase.png)
 
@@ -12,21 +12,21 @@ AstralDivide 的源代码。这是一个 [SPT](https://sp-mod.com/) 5.0 的模�
 
 | 路径 | 是什么 | 编出来的文件 |
 |---|---|---|
-| `src/` | SPT 服务端模组（.NET 10）：登记商人、货架、服装和头部、自定义 BOSS | `AstralDivide.dll` |
+| `src/` | SPT 服务端模组（.NET 10）：登记商人、货架、服装和头部、专属武器、自定义 BOSS | `AstralDivide.dll` |
 | `client/` | BepInEx 6 客户端插件（.NET 10）：让服装能穿、头发和衣服的物理、角色的渲染、表情、缩略图、服务页、自定义 BOSS | `AstralDivide.Client.dll` |
 | `LICENSE`、`NOTICE.txt` | 许可文本 | |
 
 发布包里的两个 DLL 就是用这份代码编译的。
 
-**仓库里没有的**：模型包、缩略图、表情和动作、物理参数、商人数据、剧情内容包。它们不是代码，随发布包一起发。用这个仓库编译，只会得到两个 DLL。
+**仓库里没有的**：模型包、语音、缩略图、表情和动作、物理参数、商人和武器数据、剧情内容包。它们不是代码，随发布包一起发。用这个仓库编译，只会得到两个 DLL。
 
 ## 安装
 
 玩家不需要自己编译：
 
-1. 装好 SPT 5.0.0 和 [VisitAPI 1.4.0](https://github.com/TricolourSky/VisitAPI/releases)。
+1. 装好 SPT 5.0.0 和 [VisitAPI 1.4.1](https://github.com/TricolourSky/VisitAPI/releases)。
 2. 关掉游戏和 SPT 服务端。
-3. 下载[发布包](https://github.com/TricolourSky/AstralDivide/releases)，解压到 SPT 根目录，就是有 `BepInEx` 和 `SPT_Runtime` 的那一层。
+3. 从[发布页](https://github.com/TricolourSky/AstralDivide/releases)更新说明里的链接下载压缩包，解压到 SPT 根目录，就是有 `BepInEx` 和 `SPT_Runtime` 的那一层。
 
 ## 从源码编译
 
@@ -50,7 +50,7 @@ dotnet build client\AstralDivide.Client.csproj -c Release -p:GameDir=<SPT>
 
 - **代码**：GNU 通用公共许可证第 3 版（GPL-3.0），见 [LICENSE](LICENSE)。
 - **作者自己制作的图片和剧情**：© TricolourSky，CC BY-NC-ND 4.0。
-- **角色模型、贴图、表情、部分动作和服装缩略图**：出自《少女前线 2：追放》，权利归散爆网络所有，不适用上面的许可。
+- **角色和武器的模型、贴图、语音、表情、部分动作和服装缩略图**：出自《少女前线 2：追放》，权利归散爆网络所有，不适用上面的许可。
 
 细节见 [NOTICE.txt](NOTICE.txt)。
 
