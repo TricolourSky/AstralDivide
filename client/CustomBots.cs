@@ -188,6 +188,8 @@ static class CustomBots
         if (pve) BotInternalSettingsController.GetSettings(BotDifficulty.normal, k.Base, true);     // 第一次用到才读表，先问一句让它读好（pve 排在前面）
         var all = BotInternalSettingsController.AllSettings(pve);
         if (all == null) return "not loaded";
+        // 没读的那张表是空的（FIKA 只填 pve 那张），问 GetSettings 会报「Can't get settings」
+        if (!Has(all, BotDifficulty.normal, k.Base)) return "not loaded";
         var added = 0;
         foreach (var d in Levels)
         {
